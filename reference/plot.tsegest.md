@@ -35,7 +35,9 @@ plot(x, time_unit = "day", show_hr = TRUE, show_risk = TRUE, ...)
 
 ## Value
 
-A list of two ggplot2 objects, one for Z-plot and the other for KM plot.
+A list of ggplot2 objects: `p_z` for Z-plot, `p_km_switch` for KM plot
+for time to switch, and `p_km` for KM plot for counterfactual unswitched
+survival times.
 
 ## Author
 

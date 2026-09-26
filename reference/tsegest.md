@@ -246,6 +246,8 @@ tsegest(
 
 A list with the following components:
 
+- `call`: The matched function call.
+
 - `psi`: The estimated causal parameter for the control group.
 
 - `psi_roots`: Vector of `psi` values for the control group at which the
@@ -305,6 +307,10 @@ A list with the following components:
 
 - `fit_logis`: The list of fitted pooled logistic regression models for
   treatment switching using g-estimation.
+
+- `switch_missing_summary`: A data frame summarizing missing confounding
+  covariates before complete-case filtering, by treatment arm among
+  records eligible for the switching model.
 
 - `data_outcome`: The input data for the outcome Cox model of
   counterfactual unswitched survival times. The variables include `id`,
@@ -417,6 +423,11 @@ estimation to adjust for treatment switching in randomised trials:
 g-estimation to address time-dependent confounding. Statistical Methods
 in Medical Research. 2020;29(10):2900-2918.
 
+Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams. NICE DSU
+Technical Support Document 24: Adjusting survival time estimates in the
+presence of treatment switching: An update to TSD 16. 2024. Available
+from https://sheffield.ac.uk/nice-dsu.
+
 ## Author
 
 Kaifeng Lu, <kaifenglu@gmail.com>
@@ -453,6 +464,16 @@ fit1 <- tsegest(
   tol = 1.0e-6, offset = 0, boot = FALSE)
   
 fit1
+#> Call:
+#> tsegest(data = data1, id = "id", tstart = "tstart", tstop = "tstop", 
+#>     event = "event", treat = "trtrand", censor_time = "censor_time", 
+#>     pd = "progressed", pd_time = "timePFSobs", swtrt = "xo", 
+#>     swtrt_time = "xotime", base_cov = "bprog", conf_cov = c("bprog*cattdc", 
+#>         "timePFSobs", "visit7on"), ns_df = 3, low_psi = -1, hi_psi = 1, 
+#>     n_eval_z = 101, recensor = TRUE, admin_recensor_only = TRUE, 
+#>     swtrt_control_only = TRUE, alpha = 0.05, ties = "efron", 
+#>     tol = 1e-06, offset = 0, boot = FALSE)
+#> 
 #>             n event_n event_pct pd_n pd_pct switch_n switch_pct event_out_n
 #> Control   167     167     100.0  165   98.8       86       51.5         167
 #> Treatment 333     333     100.0  333  100.0        0        0.0         333

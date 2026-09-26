@@ -1,7 +1,7 @@
 # Summary method for rpsftm objects
 
-Summarizes the specification, treatment effect estimates, and
-diagnostics from a rank-preserving structural failure time model.
+Summarizes reporting items and treatment effect estimates from a
+rank-preserving structural failure time model.
 
 ## Usage
 
@@ -23,8 +23,8 @@ summary(object, ...)
 ## Value
 
 An object of class `summary.rpsftm` containing the analysis population,
-model specification, estimation procedure, treatment effect estimates,
-diagnostics, bootstrap summary, and reporting notes.
+reporting checklist, estimation procedure, treatment effect estimates,
+outcome-model parameter estimates, and bootstrap summary.
 
 ## Author
 

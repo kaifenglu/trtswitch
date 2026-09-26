@@ -36,8 +36,8 @@ plot(x, time_unit = "day", show_hr = TRUE, show_risk = TRUE, ...)
 
 ## Value
 
-A list of two ggplot2 objects, one for histogram and the other for KM
-plot.
+A list of ggplot2 objects: `p_w` for histogram of weights and `p_km` for
+KM plot for survival time.
 
 ## Author
 

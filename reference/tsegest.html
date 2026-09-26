@@ -291,7 +291,8 @@ the default RcppParallel behavior).</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with the following components:</p><ul><li><p><code>psi</code>: The estimated causal parameter for the control group.</p></li>
+    <p>A list with the following components:</p><ul><li><p><code>call</code>: The matched function call.</p></li>
+<li><p><code>psi</code>: The estimated causal parameter for the control group.</p></li>
 <li><p><code>psi_roots</code>: Vector of <code>psi</code> values for the control group
 at which the Z-statistic is zero, identified using grid search and
 linear interpolation.</p></li>
@@ -338,6 +339,9 @@ The variables include <code>id</code>, <code>stratum</code>,
 <code>pd_time</code>, <code>swtrt</code>, and <code>swtrt_time</code>.</p></li>
 <li><p><code>fit_logis</code>: The list of fitted pooled logistic regression
 models for treatment switching using g-estimation.</p></li>
+<li><p><code>switch_missing_summary</code>: A data frame summarizing missing
+confounding covariates before complete-case filtering, by treatment arm
+among records eligible for the switching model.</p></li>
 <li><p><code>data_outcome</code>: The input data for the outcome Cox model
 of counterfactual unswitched survival times.
 The variables include <code>id</code>, <code>stratum</code>, <code>"t_star"</code>,
@@ -432,6 +436,10 @@ roots are present.</p>
 Improved two-stage estimation to adjust for treatment switching in
 randomised trials: g-estimation to address time-dependent confounding.
 Statistical Methods in Medical Research. 2020;29(10):2900-2918.</p>
+<p>Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams.
+NICE DSU Technical Support Document 24: Adjusting survival time estimates
+in the presence of treatment switching: An update to TSD 16. 2024.
+Available from https://sheffield.ac.uk/nice-dsu.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
@@ -470,6 +478,16 @@ Statistical Methods in Medical Research. 2020;29(10):2900-2918.</p>
 <span class="r-in"><span>  tol <span class="op">=</span> <span class="fl">1.0e-6</span>, offset <span class="op">=</span> <span class="fl">0</span>, boot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  </span></span>
 <span class="r-in"><span><span class="va">fit1</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Call:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> tsegest(data = data1, id = "id", tstart = "tstart", tstop = "tstop", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     event = "event", treat = "trtrand", censor_time = "censor_time", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     pd = "progressed", pd_time = "timePFSobs", swtrt = "xo", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     swtrt_time = "xotime", base_cov = "bprog", conf_cov = c("bprog*cattdc", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "timePFSobs", "visit7on"), ns_df = 3, low_psi = -1, hi_psi = 1, </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     n_eval_z = 101, recensor = TRUE, admin_recensor_only = TRUE, </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     swtrt_control_only = TRUE, alpha = 0.05, ties = "efron", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     tol = 1e-06, offset = 0, boot = FALSE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             n event_n event_pct pd_n pd_pct switch_n switch_pct event_out_n</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Control   167     167     100.0  165   98.8       86       51.5         167</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treatment 333     333     100.0  333  100.0        0        0.0         333</span>

@@ -187,6 +187,8 @@ tsesimp(
 
 A list with the following components:
 
+- `call`: The matched function call.
+
 - `psi`: The estimated causal parameter for the control group.
 
 - `psi_CI`: The confidence interval for `psi`.
@@ -209,6 +211,9 @@ A list with the following components:
 - `event_summary`: A data frame containing the count and percentage of
   deaths, disease progressions, and switches by treatment arm.
 
+- `aft_missing_summary`: A data frame summarizing missing AFT-model
+  covariates before complete-case filtering, by treatment arm.
+
 - `data_aft`: A list of input data for the AFT model by treatment group.
   The variables include `id`, `stratum`, `"pps"`, `"event"`, `"swtrt"`,
   `base2_cov`, `pd_time`, `swtrt_time`, and `time`.
@@ -217,6 +222,15 @@ A list with the following components:
 
 - `res_aft`: A list of deviance residuals from the AFT models by
   treatment group.
+
+- `data_switch`: A list of input data for time from disease progression
+  to switching by treatment group. The variables include `id`,
+  `stratum`, `"swtrt"`, and `"swtrt_time"`. Patients who do not switch
+  are censored at the time from disease progression to death or
+  censoring.
+
+- `km_switch`: A list of Kaplan-Meier estimates for time from disease
+  progression to switching by treatment group.
 
 - `data_outcome`: The input data for the outcome Cox model of
   counterfactual unswitched survival times. The variables include `id`,
@@ -291,6 +305,11 @@ in randomised controlled trials - A simulation study and a simplified
 two-stage method. Statistical Methods in Medical Research.
 2017;26(2):724-751.
 
+Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams. NICE DSU
+Technical Support Document 24: Adjusting survival time estimates in the
+presence of treatment switching: An update to TSD 16. 2024. Available
+from https://sheffield.ac.uk/nice-dsu.
+
 ## Author
 
 Kaifeng Lu, <kaifenglu@gmail.com>
@@ -339,6 +358,15 @@ fit1 <- tsesimp(
   boot = FALSE)
 
 fit1
+#> Call:
+#> tsesimp(data = shilong3, id = "id", time = "tstop", event = "event", 
+#>     treat = "bras.f", censor_time = "dcut", pd = "pd", pd_time = "dpd", 
+#>     swtrt = "co", swtrt_time = "dco", base_cov = c("agerand", 
+#>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f"), base2_cov = c("agerand", 
+#>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f", "ps", 
+#>         "ttc", "tran"), aft_dist = "weibull", recensor = TRUE, 
+#>     swtrt_control_only = FALSE, alpha = 0.05, offset = 1, boot = FALSE)
+#> 
 #>             n event_n event_pct pd_n pd_pct switch_n switch_pct event_out_n
 #> Control    93      63      67.7   85   91.4       68       73.1          58
 #> Treatment 100      67      67.0   83   83.0       25       25.0          63

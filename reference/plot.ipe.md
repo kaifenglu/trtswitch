@@ -36,8 +36,10 @@ plot(x, time_unit = "day", show_hr = TRUE, show_risk = TRUE, ...)
 
 ## Value
 
-A list of two ggplot2 objects, one for box plot and the other for KM
-plot.
+A list of ggplot2 objects: `p_res` for box plot for AFT model deviance
+residuals, `p_kmstar` for KM plot for counterfactual untreated survival
+times (i.e., potential outcomes if all subjects were untreated), and
+`p_km` for KM plot for counterfactual unswitched survival times.
 
 ## Author
 

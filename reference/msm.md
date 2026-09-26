@@ -200,6 +200,8 @@ msm(
 
 A list with the following components:
 
+- `call`: The matched function call.
+
 - `pvalue`: The two-sided p-value.
 
 - `pvalue_type`: The type of two-sided p-value for treatment effect,
@@ -224,6 +226,10 @@ A list with the following components:
 
 - `fit_switch`: A list of fitted switching models for the denominator
   and numerator by treatment group.
+
+- `switch_missing_summary`: A data frame summarizing missing denominator
+  and numerator switching-model covariates before complete-case
+  filtering, by treatment arm and switching model.
 
 - `data_outcome`: The input data for the outcome Cox model including the
   inverse probability of censoring weights. The variables include `id`,
@@ -306,6 +312,11 @@ correcting treatment effect for treatment switching using marginal
 structural models in Phase III oncology trials. Journal of
 Biopharmaceutical Statistics. 2022;32(6):897-914.
 
+Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams. NICE DSU
+Technical Support Document 24: Adjusting survival time estimates in the
+presence of treatment switching: An update to TSD 16. 2024. Available
+from https://sheffield.ac.uk/nice-dsu.
+
 ## Author
 
 Kaifeng Lu, <kaifenglu@gmail.com>
@@ -334,6 +345,12 @@ fit1 <- msm(
   ns_df = 3, swtrt_control_only = TRUE, boot = FALSE)
   
 fit1
+#> Call:
+#> msm(data = sim1[[1]], id = "id", tstart = "tstart", tstop = "tstop", 
+#>     event = "event", treat = "trtrand", swtrt = "xo", swtrt_time = "xotime", 
+#>     base_cov = "bprog", numerator = "bprog", denominator = c("bprog", 
+#>         "L"), ns_df = 3, swtrt_control_only = TRUE, boot = FALSE)
+#> 
 #>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct
 #> Control   250     208      83.2       77       30.8         208          83.2
 #> Treatment 250     185      74.0        0        0.0         185          74.0

@@ -1,7 +1,7 @@
 # Plot method for tsesimp objects
 
 Generate box plot for AFT model deviance residuals and Kaplan-Meier (KM)
-plot for potential outcomes of a tsesimp object.
+plots for a tsesimp object.
 
 ## Usage
 
@@ -36,8 +36,10 @@ plot(x, time_unit = "day", show_hr = TRUE, show_risk = TRUE, ...)
 
 ## Value
 
-A list of two ggplot2 objects, one for box plot and the other for KM
-plot.
+A list of ggplot2 objects: `p_res` for box plot for AFT model deviance
+residuals, `p_km_switch` for KM plot for time from secondary baseline to
+switch, and `p_km` for KM plot for counterfactual unswitched survival
+times.
 
 ## Author
 

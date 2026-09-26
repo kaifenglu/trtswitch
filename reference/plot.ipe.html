@@ -82,8 +82,11 @@ below the KM plot. Default is TRUE.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list of two ggplot2 objects, one for box plot and the other
-for KM plot.</p>
+    <p>A list of ggplot2 objects: <code>p_res</code> for box plot for AFT model
+deviance residuals, <code>p_kmstar</code> for KM plot for counterfactual
+untreated survival times (i.e., potential outcomes if all subjects
+were untreated), and <code>p_km</code> for KM plot for counterfactual unswitched
+survival times.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>

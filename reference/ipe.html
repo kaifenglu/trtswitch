@@ -223,7 +223,8 @@ the default RcppParallel behavior).</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with the following components:</p><ul><li><p><code>psi</code>: The estimated causal parameter.</p></li>
+    <p>A list with the following components:</p><ul><li><p><code>call</code>: The matched function call.</p></li>
+<li><p><code>psi</code>: The estimated causal parameter.</p></li>
 <li><p><code>psi_CI</code>: The confidence interval for <code>psi</code>.</p></li>
 <li><p><code>psi_CI_type</code>: The type of confidence interval for <code>psi</code>,
 i.e., "log-rank p-value" or "bootstrap".</p></li>
@@ -307,6 +308,10 @@ Statistics in Medicine. 2002;21(17):2449-2463.</p>
 Letter to the Editor: Estimating treatment effects in randomized
 trials with treatment switching.
 Statistics in Medicine. 2006;25(9):1619-1622.</p>
+<p>Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams.
+NICE DSU Technical Support Document 24: Adjusting survival time estimates
+in the presence of treatment switching: An update to TSD 16. 2024.
+Available from https://sheffield.ac.uk/nice-dsu.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
@@ -336,6 +341,11 @@ Statistics in Medicine. 2006;25(9):1619-1622.</p>
 <span class="r-in"><span>  boot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">fit1</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Call:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ipe(data = data, id = "id", time = "progyrs", event = "prog", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     treat = "imm", rx = "rx", censor_time = "censyrs", aft_dist = "weibull", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     boot = FALSE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Control   500     169      33.8      189       37.8         142          28.4</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treatment 500     143      28.6        0        0.0         143          28.6</span>
@@ -371,6 +381,12 @@ Statistics in Medicine. 2006;25(9):1619-1622.</p>
 <span class="r-in"><span>  aft_dist <span class="op">=</span> <span class="st">"weibull"</span>, boot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">fit2</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Call:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ipe(data = shilong2, id = "id", time = "tstop", event = "event", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     treat = "bras.f", rx = "rx", censor_time = "dcut", base_cov = c("agerand", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f"), aft_dist = "weibull", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     boot = FALSE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Control    93      63      67.7       68       73.1          58          62.4</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treatment 100      67      67.0       25       25.0          63          63.0</span>

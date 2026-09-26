@@ -226,7 +226,8 @@ the default RcppParallel behavior).</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with the following components:</p><ul><li><p><code>psi</code>: The estimated causal parameter for the control group.</p></li>
+    <p>A list with the following components:</p><ul><li><p><code>call</code>: The matched function call.</p></li>
+<li><p><code>psi</code>: The estimated causal parameter for the control group.</p></li>
 <li><p><code>psi_CI</code>: The confidence interval for <code>psi</code>.</p></li>
 <li><p><code>psi_CI_type</code>: The type of confidence interval for <code>psi</code>,
 i.e., "AFT model" or "bootstrap".</p></li>
@@ -239,6 +240,8 @@ i.e., "Cox model" or "bootstrap".</p></li>
 either "Cox model" or "bootstrap".</p></li>
 <li><p><code>event_summary</code>: A data frame containing the count and percentage
 of deaths, disease progressions, and switches by treatment arm.</p></li>
+<li><p><code>aft_missing_summary</code>: A data frame summarizing missing AFT-model
+covariates before complete-case filtering, by treatment arm.</p></li>
 <li><p><code>data_aft</code>: A list of input data for the AFT model by treatment
 group. The variables include <code>id</code>, <code>stratum</code>, <code>"pps"</code>,
 <code>"event"</code>, <code>"swtrt"</code>, <code>base2_cov</code>, <code>pd_time</code>,
@@ -246,6 +249,13 @@ group. The variables include <code>id</code>, <code>stratum</code>, <code>"pps"<
 <li><p><code>fit_aft</code>: A list of fitted AFT models by treatment group.</p></li>
 <li><p><code>res_aft</code>: A list of deviance residuals from the AFT models
 by treatment group.</p></li>
+<li><p><code>data_switch</code>: A list of input data for time from disease
+progression to switching by treatment group. The variables include
+<code>id</code>, <code>stratum</code>, <code>"swtrt"</code>, and <code>"swtrt_time"</code>.
+Patients who do not switch are censored at the time from disease
+progression to death or censoring.</p></li>
+<li><p><code>km_switch</code>: A list of Kaplan-Meier estimates for time from disease
+progression to switching by treatment group.</p></li>
 <li><p><code>data_outcome</code>: The input data for the outcome Cox model
 of counterfactual unswitched survival times.
 The variables include <code>id</code>, <code>stratum</code>, <code>"t_star"</code>,
@@ -301,6 +311,10 @@ JP Morden, RL Akehurst, and MJ Campbell.
 Adjusting for treatment switching in randomised controlled trials - A
 simulation study and a simplified two-stage method.
 Statistical Methods in Medical Research. 2017;26(2):724-751.</p>
+<p>Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams.
+NICE DSU Technical Support Document 24: Adjusting survival time estimates
+in the presence of treatment switching: An update to TSD 16. 2024.
+Available from https://sheffield.ac.uk/nice-dsu.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
@@ -351,6 +365,15 @@ Statistical Methods in Medical Research. 2017;26(2):724-751.</p>
 <span class="r-in"><span>  boot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">fit1</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Call:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> tsesimp(data = shilong3, id = "id", time = "tstop", event = "event", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     treat = "bras.f", censor_time = "dcut", pd = "pd", pd_time = "dpd", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     swtrt = "co", swtrt_time = "dco", base_cov = c("agerand", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f"), base2_cov = c("agerand", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f", "ps", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "ttc", "tran"), aft_dist = "weibull", recensor = TRUE, </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     swtrt_control_only = FALSE, alpha = 0.05, offset = 1, boot = FALSE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             n event_n event_pct pd_n pd_pct switch_n switch_pct event_out_n</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Control    93      63      67.7   85   91.4       68       73.1          58</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treatment 100      67      67.0   83   83.0       25       25.0          63</span>

@@ -245,7 +245,8 @@ the default RcppParallel behavior).</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with the following components:</p><ul><li><p><code>pvalue</code>: The two-sided p-value.</p></li>
+    <p>A list with the following components:</p><ul><li><p><code>call</code>: The matched function call.</p></li>
+<li><p><code>pvalue</code>: The two-sided p-value.</p></li>
 <li><p><code>pvalue_type</code>: The type of two-sided p-value for treatment effect,
 i.e., "Cox model" or "bootstrap".</p></li>
 <li><p><code>hr</code>: The estimated hazard ratio from the Cox model.</p></li>
@@ -263,6 +264,9 @@ natural cubic spline basis variables are created for the visit-specific
 intercepts.</p></li>
 <li><p><code>fit_switch</code>: A list of fitted switching models for the
 denominator and numerator by treatment group.</p></li>
+<li><p><code>switch_missing_summary</code>: A data frame summarizing missing
+denominator and numerator switching-model covariates before complete-case
+filtering, by treatment arm and switching model.</p></li>
 <li><p><code>data_outcome</code>: The input data for the outcome Cox model
 including the inverse probability of censoring weights.
 The variables include <code>id</code>, <code>stratum</code>, <code>"tstart"</code>,
@@ -318,6 +322,10 @@ based on a t-distribution with <code>n_boot - 1</code> degrees of freedom.</p></
 Correcting for noncompliance and dependent censoring in an AIDS clinical
 trial with inverse probability of censoring weighted (IPCW) log-rank tests.
 Biometrics. 2000;56(3):779-788.</p>
+<p>Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams.
+NICE DSU Technical Support Document 24: Adjusting survival time estimates
+in the presence of treatment switching: An update to TSD 16. 2024.
+Available from https://sheffield.ac.uk/nice-dsu.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
@@ -351,6 +359,13 @@ Biometrics. 2000;56(3):779-788.</p>
 <span class="r-in"><span>  swtrt_control_only <span class="op">=</span> <span class="cn">TRUE</span>, boot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  </span></span>
 <span class="r-in"><span><span class="va">fit1</span> </span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Call:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ipcw(data = sim1[[1]], id = "id", tstart = "tstart", tstop = "tstop", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     event = "event", treat = "trtrand", swtrt = "xo", swtrt_time = "xotime", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     base_cov = "bprog", numerator = "bprog", denominator = c("bprog", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "L"), logistic_switching_model = TRUE, ns_df = 3, swtrt_control_only = TRUE, </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     boot = FALSE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Control   250     208      83.2       77       30.8         161          64.4</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treatment 250     185      74.0        0        0.0         185          74.0</span>
@@ -381,6 +396,15 @@ Biometrics. 2000;56(3):779-788.</p>
 <span class="r-in"><span>  swtrt_control_only <span class="op">=</span> <span class="cn">FALSE</span>, boot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">fit2</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Call:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ipcw(data = shilong, id = "id", tstart = "tstart", tstop = "tstop", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     event = "event", treat = "bras.f", swtrt = "co", swtrt_time = "dco", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     base_cov = c("agerand", "sex.f", "tt_Lnum", "rmh_alea.c", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "pathway.f"), numerator = c("agerand", "sex.f", "tt_Lnum", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "rmh_alea.c", "pathway.f"), denominator = c("agerand", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f", "ps", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "ttc", "tran"), swtrt_control_only = FALSE, boot = FALSE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Control    93      63      67.7       68       73.1          23          24.7</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treatment 100      67      67.0       25       25.0          53          53.0</span>

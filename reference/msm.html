@@ -246,7 +246,8 @@ the default RcppParallel behavior).</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with the following components:</p><ul><li><p><code>pvalue</code>: The two-sided p-value.</p></li>
+    <p>A list with the following components:</p><ul><li><p><code>call</code>: The matched function call.</p></li>
+<li><p><code>pvalue</code>: The two-sided p-value.</p></li>
 <li><p><code>pvalue_type</code>: The type of two-sided p-value for treatment effect,
 i.e., "Cox model" or "bootstrap".</p></li>
 <li><p><code>hr</code>: The estimated hazard ratio from the Cox model.</p></li>
@@ -264,6 +265,9 @@ natural cubic spline basis variables are created for the visit-specific
 intercepts.</p></li>
 <li><p><code>fit_switch</code>: A list of fitted switching models for the
 denominator and numerator by treatment group.</p></li>
+<li><p><code>switch_missing_summary</code>: A data frame summarizing missing
+denominator and numerator switching-model covariates before complete-case
+filtering, by treatment arm and switching model.</p></li>
 <li><p><code>data_outcome</code>: The input data for the outcome Cox model
 including the inverse probability of censoring weights.
 The variables include <code>id</code>, <code>stratum</code>, <code>"tstart"</code>,
@@ -328,6 +332,10 @@ Bias and Type I error control in correcting treatment effect for
 treatment switching using marginal structural models in Phase III
 oncology trials.
 Journal of Biopharmaceutical Statistics. 2022;32(6):897-914.</p>
+<p>Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams.
+NICE DSU Technical Support Document 24: Adjusting survival time estimates
+in the presence of treatment switching: An update to TSD 16. 2024.
+Available from https://sheffield.ac.uk/nice-dsu.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
@@ -358,6 +366,12 @@ Journal of Biopharmaceutical Statistics. 2022;32(6):897-914.</p>
 <span class="r-in"><span>  ns_df <span class="op">=</span> <span class="fl">3</span>, swtrt_control_only <span class="op">=</span> <span class="cn">TRUE</span>, boot <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  </span></span>
 <span class="r-in"><span><span class="va">fit1</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Call:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> msm(data = sim1[[1]], id = "id", tstart = "tstart", tstop = "tstop", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     event = "event", treat = "trtrand", swtrt = "xo", swtrt_time = "xotime", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     base_cov = "bprog", numerator = "bprog", denominator = c("bprog", </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         "L"), ns_df = 3, swtrt_control_only = TRUE, boot = FALSE)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Control   250     208      83.2       77       30.8         208          83.2</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> Treatment 250     185      74.0        0        0.0         185          74.0</span>

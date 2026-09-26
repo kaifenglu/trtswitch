@@ -41,8 +41,13 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.8" id="trtswitch-028">trtswitch 0.2.8<a class="anchor" aria-label="anchor" href="#trtswitch-028"></a></h2>
-<ul><li>added a summary method for rpsftm with analysis population, model and estimation settings, treatment effect estimates, convergence and bootstrap diagnostics, and reporting notes based on the TSD 24 recommendations</li>
-<li>added the matched function call to rpsftm output and expanded plot.rpsftm with a Kaplan-Meier plot of counterfactual untreated outcomes by randomized treatment group</li>
+<ul><li>added summary methods for rpsftm, ipe, tsesimp, tsegest, ipcw, and msm with analysis populations, ordered TSD 24 reporting checklists, model parameter estimates, treatment effect estimates, weight summaries where applicable, and bootstrap summaries</li>
+<li>added matched function calls to rpsftm, ipe, tsesimp, tsegest, ipcw, and msm output; MSM summaries distinguish exclusion of post-switching data from switching models and inclusion of post-switching data in the weighted outcome model</li>
+<li>expanded rpsftm, ipe, tsesimp, tsegest, ipcw, and msm summaries with guidance to inspect relevant model diagnostics and plots, alongside reporting items requiring external justification or separately fitted sensitivity analyses</li>
+<li>added pre-filter missingness summaries for AFT-model covariates in tsesimp and switching-model covariates in tsegest, ipcw, and msm, grouped by treatment arm and relevant model candidates</li>
+<li>added p_kmstar to plot.ipe and added p_km_switch to plot.tsesimp and plot.tsegest</li>
+<li>added data_switch and km_switch to tsesimp output</li>
+<li>added a small positive value to avoid zero time in survival_analysis.cpp</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.7" id="trtswitch-027">trtswitch 0.2.7<a class="anchor" aria-label="anchor" href="#trtswitch-027"></a></h2><p class="text-muted">CRAN release: 2026-06-25</p>

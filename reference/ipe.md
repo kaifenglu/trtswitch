@@ -178,6 +178,8 @@ ipe(
 
 A list with the following components:
 
+- `call`: The matched function call.
+
 - `psi`: The estimated causal parameter.
 
 - `psi_CI`: The confidence interval for `psi`.
@@ -288,6 +290,11 @@ Ian R White. Letter to the Editor: Estimating treatment effects in
 randomized trials with treatment switching. Statistics in Medicine.
 2006;25(9):1619-1622.
 
+Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams. NICE DSU
+Technical Support Document 24: Adjusting survival time estimates in the
+presence of treatment switching: An update to TSD 16. 2024. Available
+from https://sheffield.ac.uk/nice-dsu.
+
 ## Author
 
 Kaifeng Lu, <kaifenglu@gmail.com>
@@ -315,6 +322,11 @@ fit1 <- ipe(
   boot = FALSE)
 
 fit1
+#> Call:
+#> ipe(data = data, id = "id", time = "progyrs", event = "prog", 
+#>     treat = "imm", rx = "rx", censor_time = "censyrs", aft_dist = "weibull", 
+#>     boot = FALSE)
+#> 
 #>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct
 #> Control   500     169      33.8      189       37.8         142          28.4
 #> Treatment 500     143      28.6        0        0.0         143          28.6
@@ -350,6 +362,12 @@ fit2 <- ipe(
   aft_dist = "weibull", boot = FALSE)
 
 fit2
+#> Call:
+#> ipe(data = shilong2, id = "id", time = "tstop", event = "event", 
+#>     treat = "bras.f", rx = "rx", censor_time = "dcut", base_cov = c("agerand", 
+#>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f"), aft_dist = "weibull", 
+#>     boot = FALSE)
+#> 
 #>             n event_n event_pct switch_n switch_pct event_out_n event_out_pct
 #> Control    93      63      67.7       68       73.1          58          62.4
 #> Treatment 100      67      67.0       25       25.0          63          63.0
