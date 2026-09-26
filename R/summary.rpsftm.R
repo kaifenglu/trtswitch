@@ -1,13 +1,13 @@
 #' @title Summary method for rpsftm objects
-#' @description Summarizes the specification, treatment effect estimates, and
-#' diagnostics from a rank-preserving structural failure time model.
+#' @description Summarizes reporting items and treatment effect estimates from
+#' a rank-preserving structural failure time model.
 #'
 #' @param object An object of class \code{rpsftm}.
 #' @param ... Additional arguments passed to or from other methods.
 #'
 #' @return An object of class \code{summary.rpsftm} containing the analysis
-#' population, model specification, estimation procedure, treatment effect
-#' estimates, diagnostics, bootstrap summary, and reporting notes.
+#' population, reporting checklist, estimation procedure, treatment effect
+#' estimates, outcome-model parameter estimates, and bootstrap summary.
 #'
 #' @keywords internal
 #'
@@ -18,11 +18,11 @@ summary.rpsftm <- function(object, ...) {
   if (!inherits(object, "rpsftm")) {
     stop("object must be of class 'rpsftm'")
   }
-
+  
   settings <- object$settings
   event_summary <- object$event_summary
   treat_var <- settings$treat
-
+  
   population <- event_summary
   arm <- if ("treated" %in% names(population)) population$treated else 0:1
   if (treat_var %in% names(population)) {
@@ -32,19 +32,8 @@ summary.rpsftm <- function(object, ...) {
   }
   population <- cbind(arm = arm, population[, setdiff(
     names(population), c("treated", treat_var)), drop = FALSE])
-
-  n_analyzed <- if ("n" %in% names(event_summary)) {
-    sum(event_summary$n, na.rm = TRUE)
-  } else {
-    NA_integer_
-  }
-  n_input <- if (!is.null(settings$data)) nrow(settings$data) else NA_integer_
-  n_excluded <- if (is.na(n_input) || is.na(n_analyzed)) {
-    NA_integer_
-  } else {
-    n_input - n_analyzed
-  }
-
+  names(population)[1] <- treat_var
+  
   g_test <- switch(
     settings$psi_test,
     logrank = "Log-rank test",
@@ -57,37 +46,7 @@ summary.rpsftm <- function(object, ...) {
   } else {
     paste("Root finding (", settings$root_finding, ")", sep = "")
   }
-
-  model <- data.frame(
-    item = c(
-      "Structural model", "G-estimation", "Strata", "Baseline covariates",
-      "Treatment effect modifier", "Re-censoring",
-      "Administrative censoring only", "Skip non-switching arms",
-      "Outcome model", "Ties method"
-    ),
-    value = c(
-      paste0("RPSFTM; exposure measured by ", settings$rx),
-      g_test,
-      if (length(settings$stratum) == 0 || all(settings$stratum == "")) {
-        "None"
-      } else {
-        paste(settings$stratum, collapse = ", ")
-      },
-      if (length(settings$base_cov) == 0 || all(settings$base_cov == "")) {
-        "None"
-      } else {
-        paste(settings$base_cov, collapse = ", ")
-      },
-      as.character(settings$treat_modifier),
-      if (isTRUE(settings$recensor)) "Yes" else "No",
-      if (isTRUE(settings$admin_recensor_only)) "Yes" else "No",
-      if (isTRUE(settings$autoswitch)) "Yes" else "No",
-      "Cox PH for counterfactual unswitched survival",
-      settings$ties
-    ),
-    stringsAsFactors = FALSE
-  )
-
+  
   estimation <- data.frame(
     item = c(
       "Search method", "Search interval", "Number of Z evaluations",
@@ -101,67 +60,42 @@ summary.rpsftm <- function(object, ...) {
       as.character(settings$tol),
       as.character(sum(is.finite(object$psi_roots))),
       if (any(is.finite(object$psi_roots))) {
-        paste(format(object$psi_roots[is.finite(object$psi_roots)], digits = 6),
-              collapse = ", ")
+        paste(formatC(object$psi_roots[is.finite(object$psi_roots)],
+                      format = "f", digits = 3), collapse = ", ")
       } else {
         "None"
       },
-      format(object$psi, digits = 6)
+      formatC(object$psi, format = "f", digits = 3)
     ),
     stringsAsFactors = FALSE
   )
-
+  
   conf_level <- 100 * (1 - settings$alpha)
   estimates <- data.frame(
-    estimand = c(
-      "Causal parameter psi", "Causal survival time ratio",
-      "Adjusted hazard ratio"
-    ),
-    estimate = c(object$psi, exp(-object$psi), object$hr),
-    lower = c(object$psi_CI[1], exp(-object$psi_CI[2]), object$hr_CI[1]),
-    upper = c(object$psi_CI[2], exp(-object$psi_CI[1]), object$hr_CI[2]),
-    ci_method = c(object$psi_CI_type, object$psi_CI_type, object$hr_CI_type),
+    estimand = c("Causal parameter psi", "Causal survival time ratio"),
+    estimate = c(object$psi, exp(-object$psi)),
+    lower = c(object$psi_CI[1], exp(-object$psi_CI[2])),
+    upper = c(object$psi_CI[2], exp(-object$psi_CI[1])),
+    ci_method = c(object$psi_CI_type, object$psi_CI_type),
     stringsAsFactors = FALSE
   )
-
-  z_values <- object$eval_z$Z
-  z_differences <- diff(z_values[is.finite(z_values)])
-  z_direction <- if (length(z_differences) == 0) {
-    "Not assessable"
-  } else if (all(z_differences <= 0)) {
-    "Monotonically decreasing"
-  } else if (all(z_differences >= 0)) {
-    "Monotonically increasing"
-  } else {
-    "Non-monotonic"
+  
+  extract_model_estimates <- function(fit) {
+    if (is.null(fit) || is.null(fit$parest)) {
+      return(NULL)
+    }
+    parest <- fit$parest
+    if (!all(c("beta", "expbeta", "sebeta") %in% names(parest))) {
+      return(NULL)
+    }
+    estimates <- parest[, c("param", "beta", "expbeta", "sebeta", "z", "p"),
+                        drop = FALSE]
+    names(estimates)[2:4] <- c("coef", "exp(coef)", "se(coef)")
+    estimates
   }
-  roots <- object$psi_roots[is.finite(object$psi_roots)]
-  limits <- c(settings$low_psi, settings$hi_psi)
-  interval_step <- diff(limits) / max(settings$n_eval_z - 1, 1)
-  reported_limits <- c(object$psi, object$psi_CI)
-  near_boundary <- any(
-    is.finite(reported_limits) &
-      (reported_limits <= limits[1] + interval_step |
-         reported_limits >= limits[2] - interval_step)
-  )
-
-  diagnostics <- data.frame(
-    diagnostic = c(
-      "Model failure", "Psi not estimated", "Confidence limits incomplete",
-      "Multiple zero-crossings", "Estimate or CI near search boundary",
-      "Z-curve direction"
-    ),
-    result = c(
-      as.character(isTRUE(object$fail)),
-      as.character(isTRUE(object$psimissing) || !is.finite(object$psi)),
-      as.character(any(!is.finite(object$psi_CI))),
-      as.character(length(roots) > 1),
-      as.character(near_boundary),
-      z_direction
-    ),
-    stringsAsFactors = FALSE
-  )
-
+  
+  outcome_estimates <- extract_model_estimates(object$fit_outcome)
+  
   bootstrap <- NULL
   if (isTRUE(settings$boot)) {
     failures <- as.logical(object$fail_boots)
@@ -176,39 +110,93 @@ summary.rpsftm <- function(object, ...) {
       nonfinite_hr = sum(!is.finite(object$hr_boots))
     )
   }
-
-  reporting_notes <- c(
-    paste0("The standard RPSFTM assumes a common treatment effect; ",
-           "its plausibility must be justified outside the fitted object."),
-    paste0("This analysis was fitted ",
-           if (isTRUE(settings$recensor)) "with" else "without",
-           " re-censoring."),
-    "TSD 24 recommends companion analyses with and without re-censoring.",
-    paste0("TSD 24 recommends sensitivity analyses over plausible ",
-           "treatment-effect modifiers and alternative adjustment methods."),
-    paste0("Review plot(object) to assess the g-estimation curve and ",
-           "counterfactual survival estimates visually.")
+  
+  base_covariates <- if (length(settings$base_cov) == 0 ||
+                         all(settings$base_cov == "")) {
+    "None"
+  } else {
+    paste(settings$base_cov, collapse = ", ")
+  }
+  stratification_variables <- if (length(settings$stratum) == 0 ||
+                                  all(settings$stratum == "")) {
+    "None"
+  } else {
+    paste(settings$stratum, collapse = ", ")
+  }
+  reporting <- data.frame(
+    item = paste0("RPSFTM", 1:10),
+    information = c(
+      paste0("The common treatment-effect assumption cannot be assessed ", 
+             "from the fitted object; justify it using clinical and external ",
+             "evidence."),
+      paste0("Structural model: U_{i,\\psi} = T_{C_i} + e^{\\psi} T_{E_i}, ",
+              "where U_{i,\\psi} is the counterfactual survival time for ",
+              "participant i had they remained untreated, and T_{C_i} and ",
+              "T_{E_i} are the observed times spent receiving control and ",
+              "experimental treatment, respectively. The parameter \\psi ",
+              "quantifies the causal treatment effect, with e^{-\\psi} ",
+              "representing the causal survival time ratio. Treatment exposure ",
+              "is represented by ", settings$rx, ", the proportion of observed ",
+              "time spent receiving experimental treatment. The interpretation ",
+              "of this exposure measure and the plausibility of the structural ",
+              "model should be justified using clinical and scientific ",
+              "evidence."),
+      paste0("G-estimation metric: ", g_test,
+             if (!identical(settings$psi_test, "logrank")) {
+               paste0("; baseline covariates: ", base_covariates)
+             } else {
+               ""
+             },
+             "; stratification variables: ", stratification_variables, "."),
+      paste0("G-estimation used ", tolower(search_method), " over [",
+             settings$low_psi, ", ", settings$hi_psi, "]."),
+      paste0("G-estimation diagnostics: ",
+             "Inspect p_z and p_kmstar from plot(object) to assess ",
+             "whether the g-estimation process has worked well."),
+      paste0("Causal parameter estimates, including the causal survival time ",
+             "ratio and confidence interval, are shown below."),
+      paste0("Inspect p_km from plot(object) for the Kaplan-Meier plot of ",
+             "counterfactual unswitched survival by randomized group."),
+      paste0("Outcome model: Cox PH for counterfactual unswitched survival; ",
+             "baseline covariates: ",
+             base_covariates, "; stratification variables: ",
+             stratification_variables, "; ties method: ", settings$ties, "."),
+      paste0("This analysis was fitted ",
+             if (isTRUE(settings$recensor)) "with" else "without",
+             " re-censoring. ",
+             if (isTRUE(settings$recensor))
+               paste0("A companion analysis without re-censoring must be ", 
+                      "fitted separately.")
+             else
+               paste0("A companion analysis with re-censoring must be ", 
+                      "fitted separately.")),
+      paste0("Sensitivity to treatment effect estimates and survival ",
+             "extrapolations to alternative treatment-effect modifiers ",
+             "and adjustment methods cannot be ",
+             "determined from one fitted object; fit and report the relevant ",
+             "analyses separately.")
+    ),
+    stringsAsFactors = FALSE
   )
-
+  
   out <- list(
     call = object$call,
-    n_input = n_input,
-    n_analyzed = n_analyzed,
-    n_excluded = n_excluded,
     population = population,
-    model = model,
     estimation = estimation,
     estimates = estimates,
+    outcome_estimates = outcome_estimates,
     conf_level = conf_level,
+    hr = object$hr,
+    hr_CI = object$hr_CI,
+    hr_CI_type = object$hr_CI_type,
     pvalue = object$pvalue,
     pvalue_type = if (identical(object$pvalue_type, "log-rank")) {
       "ITT log-rank"
     } else {
       object$pvalue_type
     },
-    diagnostics = diagnostics,
     bootstrap = bootstrap,
-    reporting_notes = reporting_notes
+    reporting = reporting
   )
   class(out) <- "summary.rpsftm"
   out
@@ -233,8 +221,32 @@ print.summary.rpsftm <- function(x, digits = max(3L, getOption("digits") - 3L),
     labels <- format(labels, width = label_width, justify = "left")
     cat(paste0(labels, ": ", values, collapse = "\n"), "\n", sep = "")
   }
-
-  cat("Rank Preserving Structural Failure Time Model\n\n")
+  format_parameter_estimates <- function(estimates) {
+    value_columns <- if ("coef" %in% names(estimates)) {
+      c("coef", "exp(coef)", "se(coef)")
+    } else {
+      c("beta", "expbeta", "sebeta")
+    }
+    if ("robust se" %in% names(estimates)) {
+      value_columns <- c(value_columns, "robust se")
+    }
+    estimates[value_columns] <- lapply(estimates[value_columns], formatC,
+                                       format = "f", digits = 4)
+    if ("z" %in% names(estimates)) {
+      estimates$z <- formatC(estimates$z, format = "f", digits = 3)
+    }
+    if ("p" %in% names(estimates)) {
+      estimates$p <- ifelse(
+        is.na(estimates$p), NA_character_,
+        ifelse(estimates$p < 1e-4, "<.0001",
+               ifelse(estimates$p > 0.9999, ">.9999",
+                      formatC(estimates$p, format = "f", digits = 4)))
+      )
+    }
+    estimates
+  }
+  
+  cat("Rank Preserving Structural Failure Time Model (RPSFTM)\n\n")
   
   if(!is.null(cl <- x$call)) {
     cat("Call:\n")
@@ -243,35 +255,56 @@ print.summary.rpsftm <- function(x, digits = max(3L, getOption("digits") - 3L),
   }
   
   cat("Analysis population\n")
-  cat("Input:", x$n_input, " Analyzed:", x$n_analyzed,
-      " Excluded for incomplete data:", x$n_excluded, "\n")
-  print(x$population, row.names = FALSE, digits = digits, ...)
-
-  cat("\nModel specification\n")
-  print_key_values(x$model$item, x$model$value)
-
-  cat("\nEstimation procedure\n")
-  print_key_values(x$estimation$item, x$estimation$value)
-
-  cat("\nTreatment effect estimates (", format(x$conf_level, trim = TRUE),
-      "% confidence intervals)\n", sep = "")
-  estimates <- x$estimates
-  estimates[c("estimate", "lower", "upper")] <- lapply(
-    estimates[c("estimate", "lower", "upper")], round, digits = digits)
-  print(estimates, row.names = FALSE, ...)
-  cat("P-value (", x$pvalue_type, "): ", format.pval(
-    x$pvalue, digits = digits, eps = 10^-digits), "\n", sep = "")
-
-  cat("\nDiagnostics\n")
-  print_key_values(x$diagnostics$diagnostic, x$diagnostics$result)
-
-  if (!is.null(x$bootstrap)) {
-    cat("\nBootstrap performance\n")
-    print(x$bootstrap, row.names = FALSE, digits = digits, ...)
+  population <- x$population
+  pct_columns <- grep("_pct$", names(population), value = TRUE)
+  population[pct_columns] <- lapply(
+    population[pct_columns], formatC, format = "f", digits = 1)
+  print(population, row.names = FALSE, digits = digits, ...)
+  
+  cat("\nRPSFTM reporting checklist\n")
+  for (index in seq_len(nrow(x$reporting))) {
+    print_key_values(x$reporting$item[index], x$reporting$information[index])
+    
+    if (index == 4L) {
+      cat("\nEstimation procedure\n")
+      print_key_values(x$estimation$item, x$estimation$value)
+    } else if (index == 6L) {
+      cat("\nCausal parameter estimates (", format(x$conf_level, trim = TRUE),
+          "% confidence intervals)\n", sep = "")
+      estimates <- x$estimates
+      estimates[c("estimate", "lower", "upper")] <- lapply(
+        estimates[c("estimate", "lower", "upper")], formatC,
+        format = "f", digits = 3)
+      print(estimates, row.names = FALSE, ...)
+    } else if (index == 8L) {
+      cat("\nOutcome model parameter estimates\n")
+      if (!is.null(x$outcome_estimates)) {
+        outcome_estimates <- format_parameter_estimates(x$outcome_estimates)
+        print(outcome_estimates, row.names = FALSE, ...)
+      }
+      cat("\nAdjusted hazard ratio (", format(x$conf_level, trim = TRUE),
+          "% confidence interval)\n", sep = "")
+      cat("Hazard ratio: ", formatC(x$hr, format = "f", digits = 3),
+          " (", formatC(x$hr_CI[1], format = "f", digits = 3), ", ",
+          formatC(x$hr_CI[2], format = "f", digits = 3), "), CI type: ",
+          x$hr_CI_type, "\n", sep = "")
+      pvalue <- ifelse(
+        is.na(x$pvalue), NA_character_,
+        ifelse(x$pvalue < 1e-4, "<.0001",
+               ifelse(x$pvalue > 0.9999, ">.9999",
+                      formatC(x$pvalue, format = "f", digits = 4)))
+      )
+      cat("P-value (", x$pvalue_type, "): ", pvalue, "\n", sep = "")
+      if (!is.null(x$bootstrap)) {
+        cat("\nBootstrap performance\n")
+        print(x$bootstrap, row.names = FALSE, digits = digits, ...)
+      }
+    }
+    
+    if (index < nrow(x$reporting)) {
+      cat("\n")
+    }
   }
-
-  cat("\nReporting notes\n")
-  cat(paste0("* ", x$reporting_notes, collapse = "\n"), "\n")
-
+  
   invisible(x)
 }

@@ -13,12 +13,12 @@
 }
 \value{
 An object of class \code{summary.rpsftm} containing the analysis
-population, model specification, estimation procedure, treatment effect
-estimates, diagnostics, bootstrap summary, and reporting notes.
+population, reporting checklist, estimation procedure, treatment effect
+estimates, outcome-model parameter estimates, and bootstrap summary.
 }
 \description{
-Summarizes the specification, treatment effect estimates, and
-diagnostics from a rank-preserving structural failure time model.
+Summarizes reporting items and treatment effect estimates from
+a rank-preserving structural failure time model.
 }
 \author{
 Kaifeng Lu, \email{kaifenglu@gmail.com}

@@ -102,6 +102,8 @@
 #'
 #' @return A list with the following components:
 #'
+#' * \code{call}: The matched function call.
+#'
 #' * \code{psi}: The estimated causal parameter.
 #'
 #' * \code{psi_CI}: The confidence interval for \code{psi}.
@@ -187,6 +189,11 @@
 #' trials with treatment switching.
 #' Statistics in Medicine. 2006;25(9):1619-1622.
 #'
+#' Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams.
+#' NICE DSU Technical Support Document 24: Adjusting survival time estimates
+#' in the presence of treatment switching: An update to TSD 16. 2024.
+#' Available from https://sheffield.ac.uk/nice-dsu.
+#' 
 #' @examples
 #'
 #' library(dplyr)
@@ -264,12 +271,13 @@ ipe <- function(data, id = "id", stratum = "", time = "time",
   }
   
   # select complete cases for the relevant variables
-  elements <- unique(c(id, stratum, time, event, treat, rx, censor_time, base_cov))
+  elements <- unique(c(id, stratum, time, event, treat, rx, censor_time))
   elements <- elements[elements != ""]
   fml_all <- formula(paste("~", paste(elements, collapse = "+")))
   var_all <- all.vars(fml_all)
   rows_ok <- which(complete.cases(df[, var_all, drop = FALSE]))
-  if (length(rows_ok) == 0) stop("No complete cases found for the specified variables.")
+  if (length(rows_ok) == 0) 
+    stop("No complete cases found for the specified variables.")
   df <- df[rows_ok, , drop = FALSE]
   
   # process covariate specifications
@@ -340,7 +348,8 @@ ipe <- function(data, id = "id", stratum = "", time = "time",
     alpha = alpha, ties = ties, tol = tol, 
     boot = boot, n_boot = n_boot, seed = seed
   )
-  
+
+  out$call <- match.call()
   class(out) <- "ipe"
   out
 }

@@ -52,51 +52,150 @@ testthat::test_that("rpsftm: control to active switch", {
   testthat::expect_s3_class(s, "summary.rpsftm")
   testthat::expect_true(is.call(fit1$call))
   testthat::expect_identical(s$call, fit1$call)
-  testthat::expect_equal(s$n_input, nrow(data1))
-  testthat::expect_equal(s$n_analyzed, sum(fit1$event_summary$n))
   testthat::expect_equal(
     s$estimates$estimate,
-    c(fit1$psi, exp(-fit1$psi), fit1$hr)
+    c(fit1$psi, exp(-fit1$psi))
+  )
+  testthat::expect_identical(
+    s$estimation$value[s$estimation$item == "Zero-crossings"],
+    paste(formatC(fit1$psi_roots[is.finite(fit1$psi_roots)],
+                  format = "f", digits = 3), collapse = ", ")
+  )
+  testthat::expect_identical(
+    s$estimation$value[s$estimation$item == "Selected root"],
+    formatC(fit1$psi, format = "f", digits = 3)
   )
   testthat::expect_equal(nrow(s$population), 2L)
   testthat::expect_true(all(c(
-    "model", "estimation", "diagnostics", "reporting_notes"
+    "estimation", "estimates", "outcome_estimates", "reporting"
   ) %in% names(s)))
+  testthat::expect_identical(
+    names(s$outcome_estimates),
+    c("param", "coef", "exp(coef)", "se(coef)", "z", "p")
+  )
+  testthat::expect_identical(s$reporting$item, paste0("RPSFTM", 1:10))
+  testthat::expect_match(s$reporting$information[10], "^Sensitivity to")
+  testthat::expect_match(
+    s$reporting$information[3], "stratification variables: None\\."
+  )
+  testthat::expect_false(grepl(
+    "baseline covariates", s$reporting$information[3], fixed = TRUE
+  ))
+  testthat::expect_match(
+    s$reporting$information[8], "stratification variables: None"
+  )
+  testthat::expect_match(s$reporting$information[8], "ties method: efron\\.")
+  testthat::expect_match(
+    s$reporting$information[5],
+    "Inspect p_z and p_kmstar from plot\\(object\\)"
+  )
+  testthat::expect_match(
+    s$reporting$information[7],
+    "Inspect p_km from plot\\(object\\) for the Kaplan-Meier plot of "
+  )
   testthat::expect_identical(s$pvalue_type, "ITT log-rank")
   testthat::expect_null(s$bootstrap)
 
   printed <- capture.output(print(s))
-  testthat::expect_true(any(grepl("Model specification", printed)))
-  testthat::expect_true(any(grepl("Diagnostics", printed)))
-
-  summary_section <- function(start, end) {
-    lines <- printed[(match(start, printed) + 1L):(match(end, printed) - 1L)]
-    lines[nzchar(lines)]
-  }
-
-  model_lines <- summary_section("Model specification", "Estimation procedure")
-  testthat::expect_true(all(nchar(model_lines) <= 80L))
-  testthat::expect_false(any(grepl("^\\s", model_lines)))
-  testthat::expect_true(any(grepl(
-    "Structural model.*: RPSFTM; exposure measured by rx",
-    model_lines
+  population_output <- printed[
+    seq_len(match(TRUE, grepl("RPSFTM reporting checklist", printed)) - 1L)
+  ]
+  population_pct <- unlist(lapply(
+    s$population[grep("_pct$", names(s$population))],
+    formatC, format = "f", digits = 1
+  ))
+  testthat::expect_true(all(vapply(
+    population_pct,
+    function(value) any(grepl(value, population_output, fixed = TRUE)),
+    logical(1)
   )))
-  testthat::expect_true(any(grepl(
-    "Outcome model.*: Cox PH for counterfactual unswitched survival",
-    model_lines
+  fixed_precision <- capture.output(print(s, digits = 1))
+  testthat::expect_true(all(vapply(
+    unlist(s$estimates[c("estimate", "lower", "upper")]),
+    function(value) any(grepl(
+      formatC(value, format = "f", digits = 3), fixed_precision, fixed = TRUE
+    )), logical(1)
   )))
-
-  estimation_lines <- summary_section(
-    "Estimation procedure", "Treatment effect estimates (95% confidence intervals)"
+  formatted_pvalue <- ifelse(
+    s$pvalue < 1e-4, "<.0001",
+    ifelse(s$pvalue > 0.9999, ">.9999",
+           formatC(s$pvalue, format = "f", digits = 4))
   )
-  diagnostic_lines <- summary_section("Diagnostics", "Reporting notes")
-  for (lines in list(estimation_lines, diagnostic_lines)) {
-    testthat::expect_true(all(nchar(lines) <= 80L))
-    testthat::expect_false(any(grepl("^\\s", lines)))
-    testthat::expect_true(all(grepl(": ", lines, fixed = TRUE)))
+  testthat::expect_true(any(grepl(
+    paste0("P-value (", s$pvalue_type, "): ", formatted_pvalue),
+    fixed_precision, fixed = TRUE
+  )))
+  boundary_summary <- s
+  boundary_summary$pvalue <- 0
+  testthat::expect_true(any(grepl(
+    "P-value (ITT log-rank): <.0001",
+    capture.output(print(boundary_summary)), fixed = TRUE
+  )))
+  boundary_summary$pvalue <- 1
+  testthat::expect_true(any(grepl(
+    "P-value (ITT log-rank): >.9999",
+    capture.output(print(boundary_summary)), fixed = TRUE
+  )))
+  hr_ci <- paste0(
+    formatC(fit1$hr, format = "f", digits = 3), " (",
+    formatC(fit1$hr_CI[1], format = "f", digits = 3), ", ",
+    formatC(fit1$hr_CI[2], format = "f", digits = 3), ")"
+  )
+  testthat::expect_true(any(grepl(hr_ci, printed, fixed = TRUE)))
+  testthat::expect_true(any(grepl("RPSFTM reporting checklist", printed)))
+  testthat::expect_match(
+    s$reporting$information[2],
+    "e^{-\\psi} representing the causal survival time ratio",
+    fixed = TRUE
+  )
+  testthat::expect_match(
+    s$reporting$information[2],
+    paste0("plausibility of the structural model should be justified using ",
+           "clinical and scientific evidence"),
+    fixed = TRUE
+  )
+  testthat::expect_match(s$reporting$information[2], fit1$settings$rx)
+  headings <- c("Analysis population", "RPSFTM1:", "RPSFTM4:",
+                "Estimation procedure", "RPSFTM6:",
+                "Causal parameter estimates (", "RPSFTM8:",
+                "Outcome model parameter estimates")
+  heading_positions <- vapply(headings, function(heading) {
+    match(TRUE, grepl(heading, printed, fixed = TRUE))
+  }, integer(1))
+  testthat::expect_true(all(diff(heading_positions) > 0L))
+  testthat::expect_true(
+    match(TRUE, grepl("Adjusted hazard ratio", printed, fixed = TRUE)) >
+      match(TRUE, grepl("RPSFTM8:", printed, fixed = TRUE))
+  )
+  testthat::expect_equal(
+    match(TRUE, grepl("RPSFTM2:", printed, fixed = TRUE)) -
+      match(TRUE, grepl("RPSFTM1:", printed, fixed = TRUE)),
+    2L
+  )
+  testthat::expect_true(all(vapply(
+    unlist(s$outcome_estimates[c("coef", "exp(coef)", "se(coef)")]),
+    function(value) any(grepl(formatC(value, format = "f", digits = 4), printed,
+                               fixed = TRUE)), logical(1)
+  )))
+  testthat::expect_true(all(vapply(s$outcome_estimates$z, function(value) {
+    any(grepl(formatC(value, format = "f", digits = 3), printed, fixed = TRUE))
+  }, logical(1))))
+  format_pvalue <- function(value) {
+      ifelse(value < 1e-4, "<.0001",
+        ifelse(value > 0.9999, ">.9999",
+          formatC(value, format = "f", digits = 4)))
   }
-  testthat::expect_true(any(grepl("Search method.*: ", estimation_lines)))
-  testthat::expect_true(any(grepl("Model failure.*: ", diagnostic_lines)))
+  testthat::expect_true(all(vapply(s$outcome_estimates$p, function(value) {
+    any(grepl(format_pvalue(value), printed, fixed = TRUE))
+  }, logical(1))))
+  extreme_summary <- s
+  extreme_summary$outcome_estimates <- extreme_summary$outcome_estimates[
+    rep(1L, 2L), , drop = FALSE
+  ]
+  extreme_summary$outcome_estimates$p <- c(0, 1)
+  extreme_printed <- capture.output(print(extreme_summary))
+  testthat::expect_true(any(grepl("<.0001", extreme_printed, fixed = TRUE)))
+  testthat::expect_true(any(grepl(">.9999", extreme_printed, fixed = TRUE)))
 
   plots <- plot(fit1, show_hr = FALSE, show_risk = FALSE)
   testthat::expect_named(plots, c("p_z", "p_kmstar", "p_km"))

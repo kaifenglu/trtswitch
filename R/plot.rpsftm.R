@@ -64,6 +64,17 @@ plot.rpsftm <- function(x, time_unit = "day",
   # --- Kaplan-Meier plot for counterfactual untreated outcomes ---
   p_kmstar <- NULL
   if (!is.null(x$kmstar) && nrow(x$kmstar) > 0) {
+    treatment_labels <- c("Treatment", "Control")
+    if (!is.null(x$km_outcome) && nrow(x$km_outcome) > 0) {
+      treatment_values <- x$km_outcome[[treat_var]]
+      if (is.factor(treatment_values)) {
+        treatment_labels <- levels(treatment_values)
+      } else if (!(is.numeric(treatment_values) &&
+                   all(treatment_values %in% c(0, 1)))) {
+        treatment_labels <- levels(factor(treatment_values))
+      }
+    }
+
     df_star <- x$kmstar
     if (time_unit == "day") {
       df_star$month <- df_star$time / 30.4375
@@ -78,10 +89,7 @@ plot.rpsftm <- function(x, time_unit = "day",
     }
 
     df_star$randomized_arm <- factor(
-      df_star$treated, levels = c(1, 0), labels = c("Treatment", "Control"))
-
-    min_surv_star <- data.table::data.table(df_star)[
-      , min(get("surv")), by = "randomized_arm"][, get("V1")]
+      df_star$treated, levels = c(1, 0), labels = treatment_labels)
 
     p_kmstar <- ggplot2::ggplot(
       df_star,
@@ -104,13 +112,6 @@ plot.rpsftm <- function(x, time_unit = "day",
         plot.margin = ggplot2::margin(t = 2, r = 5, b = 0, l = 20)
       )
 
-    if (max(min_surv_star) < 0.5) {
-      p_kmstar <- p_kmstar +
-        ggplot2::theme(legend.position = c(0.7, 0.85))
-    } else {
-      p_kmstar <- p_kmstar +
-        ggplot2::theme(legend.position = c(0.15, 0.25))
-    }
   }
 
   # --- Kaplan-Meier plot for counterfactual unswitched outcomes ---
@@ -142,7 +143,8 @@ plot.rpsftm <- function(x, time_unit = "day",
     
     p_km <- ggplot2::ggplot(
       df, ggplot2::aes(x = .data$month, y = .data$surv, 
-                       group = .data[[treat_var]], colour = .data[[treat_var]])) +
+                       group = .data[[treat_var]], 
+                       colour = .data[[treat_var]])) +
       ggplot2::geom_step() +
       ggplot2::scale_x_continuous(n.breaks = 11) +
       ggplot2::scale_y_continuous(limits = c(0, 1)) +
@@ -156,10 +158,15 @@ plot.rpsftm <- function(x, time_unit = "day",
         panel.grid.minor.x = ggplot2::element_blank(),
         plot.margin = ggplot2::margin(t = 2, r = 5, b = 0, l = 20))
     
-    if (max(min_surv) < 0.5) {
-      p_km <- p_km + ggplot2::theme(legend.position = c(0.7, 0.85))
-    } else{
-      p_km <- p_km + ggplot2::theme(legend.position = c(0.15, 0.25))
+    legend_position <- if (max(min_surv) < 0.5) {
+      c(0.7, 0.85)
+    } else {
+      c(0.15, 0.25)
+    }
+    p_km <- p_km + ggplot2::theme(legend.position = legend_position)
+    if (!is.null(p_kmstar)) {
+      p_kmstar <- p_kmstar +
+        ggplot2::theme(legend.position = legend_position)
     }
     
     # add hazard ratio to plot
@@ -210,7 +217,8 @@ plot.rpsftm <- function(x, time_unit = "day",
       # --- Create number at risk plot ---
       p_risk <- ggplot2::ggplot(
         df_risk, ggplot2::aes(x = .data$time, y = .data[[treat_var]], 
-                              label = .data$atrisk, colour = .data[[treat_var]])) +
+                              label = .data$atrisk, 
+                              colour = .data[[treat_var]])) +
         ggplot2::geom_text(size = 3.2, na.rm = TRUE) +
         ggplot2::scale_x_continuous(breaks = xbreaks, limits = range(xbreaks)) +
         ggplot2::scale_y_discrete(limits = rev(levels(df_risk[[treat_var]]))) +

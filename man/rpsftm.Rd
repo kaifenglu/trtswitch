@@ -283,6 +283,11 @@ Ian R. White, Adbel G. Babiker, Sarah Walker, and Janet H. Darbyshire.
 Randomization-based methods for correcting for treatment changes:
 Examples from the CONCORDE trial.
 Statistics in Medicine. 1999;18(19):2617-2634.
+
+Helen Bell Gorrod, Nicholas R. Latimer, and Keith R. Abrams.
+NICE DSU Technical Support Document 24: Adjusting survival time estimates
+in the presence of treatment switching: An update to TSD 16. 2024.
+Available from https://sheffield.ac.uk/nice-dsu.
 }
 \author{
 Kaifeng Lu, \email{kaifenglu@gmail.com}
