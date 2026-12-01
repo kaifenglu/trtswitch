@@ -5,6 +5,24 @@
 #' @param object An object of class \code{tsegest}.
 #' @param ... Additional arguments passed to or from other methods.
 #'
+#' @details The \code{model_missingness} component reports distinct subjects
+#' by treatment arm and model, with columns \code{predictor}, \code{n},
+#' \code{total}, and \code{pct}. It includes each covariate (including
+#' stratification variables), \code{Any covariate missing}, and
+#' \code{Included in model}. Percentages use subjects with eligible input
+#' records as the denominator, before covariate complete-case filtering.
+#' Missingness means that at least one eligible record has a missing value;
+#' inclusion counts distinct IDs in the retained model input data. Other
+#' model requirements may also exclude subjects. With longitudinal data,
+#' subjects with both missing and retained complete records can appear in
+#' both counts. This component is not printed as part of the summary.
+#' TSEg6 prints expanded predictor missingness and inclusion among eligible
+#' pre-filter observations, before interval splitting. The included count
+#' reflects all model requirements and can
+#' differ from the total minus the count missing any displayed covariate.
+#' In \code{missing_switch_predictors}, \code{missing} and
+#' \code{missing_pct} hold the included count and percentage on that row.
+#'
 #' @return An object of class \code{summary.tsegest} containing the analysis
 #' population, reporting checklist, parameter estimates, treatment effect
 #' estimates, and bootstrap summary.
@@ -257,7 +275,8 @@ summary.tsegest <- function(object, ...) {
       paste0("Sensitivity to key assumptions cannot be determined from one ", 
              "fitted object; fit and compare models with alternative ", 
              "functional forms and covariate sets in terms of treatment ", 
-             "effects and survival extrapolations.")
+             "effects and survival extrapolations. Use adjusted data and ",
+             "parametric survival models for extrapolation.")
     ),
     stringsAsFactors = FALSE
   )
@@ -265,6 +284,7 @@ summary.tsegest <- function(object, ...) {
   out <- list(
     call = object$call,
     population = population,
+    model_missingness = summarize_model_subjects(object),
     estimation = estimation,
     estimates = estimates,
     switching_estimates = switching_estimates,
@@ -351,13 +371,8 @@ print.summary.tsegest <- function(
       switching_estimates <- format_parameter_estimates(x$switching_estimates)
       print(switching_estimates, row.names = FALSE, ...)
     } else if (index == 6L && !is.null(x$missing_switch_predictors)) {
-      cat(paste0("\nMissing switching-model predictors before complete-case ", 
-                 "filtering\n"))
-      missing_predictors <- x$missing_switch_predictors
-      missing_predictors$missing_pct <- formatC(
-        missing_predictors$missing_pct, format = "f", digits = 1
-      )
-      print(missing_predictors, row.names = FALSE, ...)
+      cat("\nSwitching-model predictor missingness and inclusion (observations)\n")
+      print_missing_observations(x$missing_switch_predictors, ...)
     } else if (index == 9L) {
       cat("\nEstimation procedure\n")
       print_key_values(x$estimation$item, x$estimation$value)

@@ -23,7 +23,7 @@ using std::size_t;
 struct logparams {
   size_t n;
   int link_code; // 1: logit, 2: probit, 3: cloglog
-  std::vector<int> y;
+  std::vector<double> y;
   FlatMatrix z; // n x p column-major
   std::vector<int> freq;
   std::vector<double> weight;
@@ -35,7 +35,7 @@ ListCpp f_der_0(size_t p, const std::vector<double>& par, void *ex, bool firth) 
   logparams *param = (logparams *) ex;
   const size_t n = param->n;
   const int link_code = param->link_code;
-  const std::vector<int>& yv = param->y;
+  const std::vector<double>& yv = param->y;
   const double* zptr = param->z.data_ptr();
   const std::vector<int>& freq = param->freq;
   const std::vector<double>& weight = param->weight;
@@ -250,7 +250,7 @@ FlatMatrix f_ressco_0(size_t p, const std::vector<double>& par, void *ex) {
   logparams *param = (logparams *) ex;
   const size_t n = param->n;
   const int link_code = param->link_code;
-  const std::vector<int>& yv = param->y;
+  const std::vector<double>& yv = param->y;
   const double* zptr = param->z.data_ptr();
 
   // compute eta similarly to f_der_0
@@ -499,6 +499,7 @@ ListCpp logisregcpp(const DataFrameCpp& data,
                     const std::string& id,
                     const std::string& link,
                     const std::vector<double>& init,
+                    const bool noint,
                     const bool robust,
                     const bool firth,
                     const bool flic,
@@ -508,38 +509,45 @@ ListCpp logisregcpp(const DataFrameCpp& data,
                     const double eps) {
 
   size_t n = data.nrows();
-  size_t p = covariates.size() + 1;
-  if (p == 2 && covariates[0].empty()) p = 1;
+  size_t q = covariates.size();
+  if (q == 1 && covariates[0].empty()) q = 0;
+  size_t p = q + (noint ? 0 : 1);
 
   if (event.empty()) throw std::invalid_argument("event variable is not specified");
+  if (p == 0) throw std::invalid_argument("at least one covariate is required when noint is true");
+  if (noint && flic) throw std::invalid_argument("flic cannot be used when noint is true");
   if (!data.containElementNamed(event))
     throw std::invalid_argument("data must contain the event variable");
-  std::vector<int> eventn(n);
+  std::vector<double> eventn(n);
   if (data.bool_cols.count(event)) {
     const std::vector<unsigned char>& vb = data.get<unsigned char>(event);
     for (size_t i = 0; i < n; ++i) eventn[i] = vb[i] ? 1 : 0;
   } else if (data.int_cols.count(event)) {
-    eventn = data.get<int>(event);
+    const std::vector<int>& vi = data.get<int>(event);
+    for (size_t i = 0; i < n; ++i) eventn[i] = static_cast<double>(vi[i]);
   } else if (data.numeric_cols.count(event)) {
-    const std::vector<double>& vd = data.get<double>(event);
-    for (size_t i = 0; i < n; ++i) eventn[i] = static_cast<int>(vd[i]);
+    eventn = data.get<double>(event);
   } else {
     throw std::invalid_argument("event variable must be bool, integer or numeric");
   }
-  for (double val : eventn) if (val != 0 && val != 1)
-    throw std::invalid_argument("event must be 1 or 0 for each observation");
+  if (std::any_of(eventn.begin(), eventn.end(), [](double val) {
+        return !std::isnan(val) && val != INT_MIN && (val < 0.0 || val > 1.0);
+      })) {
+    throw std::invalid_argument("event contains values outside [0, 1]");
+  }
 
   // construct design matrix zn (n x p) as FlatMatrix column-major
   FlatMatrix zn(n, p);
-  // intercept column
-  for (size_t i = 0; i < n; ++i) zn.data[i] = 1.0;
+  const size_t covariate_offset = noint ? 0 : 1;
+  if (!noint) {
+    for (size_t i = 0; i < n; ++i) zn.data[i] = 1.0;
+  }
 
-  // fill covariate columns (1..p-1)
-  for (size_t j = 0; j < p - 1; ++j) {
+  for (size_t j = 0; j < q; ++j) {
     const std::string& zj = covariates[j];
     if (!data.containElementNamed(zj))
       throw std::invalid_argument("data must contain the variables in covariates");
-    double* zn_col = zn.data_ptr() + (j + 1) * n;
+    double* zn_col = zn.data_ptr() + (j + covariate_offset) * n;
     if (data.bool_cols.count(zj)) {
       const std::vector<unsigned char>& vb = data.get<unsigned char>(zj);
       for (size_t i = 0; i < n; ++i) zn_col[i] = vb[i] ? 1.0 : 0.0;
@@ -636,8 +644,8 @@ ListCpp logisregcpp(const DataFrameCpp& data,
       sub[i] = 0;
       continue;
     }
-    for (size_t j = 0; j < p - 1; ++j) {
-      if (std::isnan(zn(i, j+1))) { sub[i] = 0; break; }
+    for (size_t j = 0; j < q; ++j) {
+      if (std::isnan(zn(i, j + covariate_offset))) { sub[i] = 0; break; }
     }
   }
 
@@ -652,7 +660,8 @@ ListCpp logisregcpp(const DataFrameCpp& data,
   if (n == 0) throw std::invalid_argument("no observations without missing values");
 
   // sumstat data set
-  int nobs, nevents;
+  int nobs;
+  double nevents;
   double loglik0, loglik1;
   double regloglik0, regloglik1; // regular loglik
   int niter;
@@ -674,10 +683,11 @@ ListCpp logisregcpp(const DataFrameCpp& data,
 
   // number of trials and number of events accounting for frequencies
   nobs = std::accumulate(freqn.begin(), freqn.end(), 0);
-  nevents = std::inner_product(freqn.begin(), freqn.end(), eventn.begin(), 0);
+  nevents = std::inner_product(freqn.begin(), freqn.end(), eventn.begin(), 0.0);
   if (nevents == 0) {
     for (size_t i = 0; i < p; ++i) {
-      par[i] = (i == 0) ? "(Intercept)" : covariates[i-1];
+      par[i] = noint ? covariates[i] :
+        ((i == 0) ? "(Intercept)" : covariates[i-1]);
       b[i] = NaN;
       seb[i] = 0;
       rseb[i] = 0;
@@ -732,19 +742,24 @@ ListCpp logisregcpp(const DataFrameCpp& data,
       den += 1.0;
     }
 
-    std::vector<double> bint0(p);
-    bint0[0] = boost_qlogis(num / den);
-
-    std::vector<size_t> colfit0(1);
     logparams param = {n, link_code, eventn, zn, freqn, weightn, offsetn};
-    ListCpp outint = logisregloop(p, bint0, &param, maxiter, eps, firth, colfit0, 1);
-
-    std::vector<double> bint = outint.get<std::vector<double>>("coef");
-    FlatMatrix vbint = outint.get<FlatMatrix>("var");
+    std::vector<double> bint0(p);
+    std::vector<double> bint(p);
+    FlatMatrix vbint(p, p);
+    std::vector<size_t> colfit0(1);
+    ListCpp outint;
+    if (noint) {
+      outint = f_der_0(p, bint0, &param, firth);
+    } else {
+      bint0[0] = boost_qlogis(num / den);
+      outint = logisregloop(p, bint0, &param, maxiter, eps, firth, colfit0, 1);
+      bint = outint.get<std::vector<double>>("coef");
+      vbint = outint.get<FlatMatrix>("var");
+    }
 
     ListCpp out;
 
-    if (p > 1) {
+    if (noint || p > 1) {
       // parameter estimates and standard errors for the full model
       std::vector<size_t> colfit = seqcpp(0,p-1);
       if (!init.empty() && init.size() == p &&
@@ -857,7 +872,8 @@ ListCpp logisregcpp(const DataFrameCpp& data,
     }
 
     for (size_t i = 0; i < p; ++i) {
-      par[i] = (i == 0) ? "(Intercept)" : covariates[i-1];
+      par[i] = noint ? covariates[i] :
+        ((i == 0) ? "(Intercept)" : covariates[i-1]);
     }
 
     // linear predictors and fitted values
@@ -1098,6 +1114,7 @@ ListCpp logisregcpp(const DataFrameCpp& data,
   sumstat.push_back(robust, "robust");
   sumstat.push_back(firth, "firth");
   sumstat.push_back(flic, "flic");
+  sumstat.push_back(noint, "noint");
   sumstat.push_back(fail, "fail");
 
   if (p > 0 && firth) {
@@ -1145,6 +1162,7 @@ Rcpp::List logisregRcpp(const Rcpp::DataFrame& data,
                         const std::string& id,
                         const std::string& link,
                         const std::vector<double>& init,
+                        const bool noint,
                         const bool robust,
                         const bool firth,
                         const bool flic,
@@ -1157,7 +1175,7 @@ Rcpp::List logisregRcpp(const Rcpp::DataFrame& data,
 
   ListCpp cpp_result = logisregcpp(
     dfcpp, event, covariates, freq, weight, offset, id, link,
-    init, robust, firth, flic, plci, alpha, maxiter, eps
+    init, noint, robust, firth, flic, plci, alpha, maxiter, eps
   );
 
   thread_utils::drain_thread_warnings_to_R();

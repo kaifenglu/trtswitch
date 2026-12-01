@@ -4,7 +4,7 @@
 #'
 #' @param data The input data frame that contains the following variables:
 #'
-#'   * \code{event}: The event indicator, 1=event, 0=no event.
+#'   * \code{event}: The event value, which may range from 0 to 1, inclusive.
 #'
 #'   * \code{covariates}: The values of baseline covariates.
 #'
@@ -17,7 +17,8 @@
 #'   * \code{id}: The optional subject ID to group the score residuals
 #'     in computing the robust sandwich variance.
 #'
-#' @param event The name of the event variable in the input data.
+#' @param event The name of the event variable in the input data. Values less
+#'   than 0 or greater than 1 produce an error.
 #' @param covariates The vector of names of baseline covariates
 #'   in the input data.
 #' @param freq The name of the frequency variable in the input data.
@@ -31,6 +32,8 @@
 #'   "cloglog" (complementary log-log).
 #' @param init A vector of initial values for the model parameters. 
 #'   By default, initial values are derived from an intercept-only model. 
+#' @param noint Whether to omit the intercept from the model. The default is
+#'   \code{FALSE}.
 #' @param robust Whether a robust sandwich variance estimate should be
 #'   computed. In the presence of the id variable, the score residuals
 #'   will be aggregated for each id when computing the robust sandwich
@@ -81,8 +84,7 @@
 #'
 #'     - \code{niter}: The number of Newton-Raphson iterations.
 #'
-#'     - \code{p}: The number of parameters, including the intercept,
-#'       and regression coefficients associated with the covariates.
+#'     - \code{p}: The number of model parameters.
 #'
 #'     - \code{link}: The link function.
 #'
@@ -92,6 +94,8 @@
 #'     - \code{firth}: Whether the firth's penalized likelihood is used.
 #'
 #'     - \code{flic}: Whether to apply intercept correction.
+#'
+#'     - \code{noint}: Whether the intercept is omitted from the model.
 #'     
 #'     - \code{fail}: Whether the model fails to converge.
 #'
@@ -179,7 +183,7 @@
 logisregr <- function(data, event = "event", covariates = "",
                       freq = "", weight = "", offset = "", id = "",
                       link = "logit", init = NA_real_,
-                      robust = FALSE, firth = FALSE,
+                      noint = FALSE, robust = FALSE, firth = FALSE,
                       flic = FALSE, plci = FALSE, alpha = 0.05,
                       maxiter = 50, eps = 1.0e-9) {
   
@@ -222,6 +226,12 @@ logisregr <- function(data, event = "event", covariates = "",
   # Determine if covariates were provided (empty string or NULL means no covariates)
   misscovariates <- length(covariates) == 0 || 
     (length(covariates) == 1 && (covariates[1] == ""))
+  if (noint && misscovariates) {
+    stop("At least one covariate is required when 'noint = TRUE'")
+  }
+  if (noint && flic) {
+    stop("'flic' cannot be used when 'noint = TRUE'")
+  }
   
   # build design matrix and extract variable names
   if (misscovariates) {
@@ -230,7 +240,9 @@ logisregr <- function(data, event = "event", covariates = "",
     varnames <- ""
     xlevels <- NULL
   } else {
-    fml_cov <- as.formula(paste("~", paste(covariates, collapse = "+")))
+    intercept_term <- if (noint) "0 +" else ""
+    fml_cov <- as.formula(paste("~", intercept_term,
+                  paste(covariates, collapse = "+")))
     t1 <- terms(fml_cov)
     
     # QUICK PATH: if all covariates present in df and are numeric, avoid model.matrix
@@ -243,7 +255,7 @@ logisregr <- function(data, event = "event", covariates = "",
     if (all_numeric) {
       # Build design columns directly from numeric covariates (intercept + columns)
       # This avoids model.matrix and is valid when covariates are simple numeric columns.
-      param <- c("(Intercept)", covariates)
+      param <- c(if (!noint) "(Intercept)", covariates)
       varnames <- covariates
       xlevels <- NULL      
     } else {
@@ -252,7 +264,7 @@ logisregr <- function(data, event = "event", covariates = "",
       mm <- model.matrix(fml_cov, mf)
       param <- colnames(mm)
       colnames(mm) <- make.names(colnames(mm))
-      varnames <- colnames(mm)[-1]
+      varnames <- colnames(mm)[if (noint) seq_len(ncol(mm)) else -1]
       xlevels <- mf$xlev
       # copy model-matrix columns into df only if they are missing
       missing_cols <- setdiff(varnames, names(df))
@@ -273,6 +285,7 @@ logisregr <- function(data, event = "event", covariates = "",
     id = id,
     link = link,
     init = init,
+    noint = noint,
     robust = robust,
     firth = firth,
     flic = flic,
@@ -312,6 +325,7 @@ logisregr <- function(data, event = "event", covariates = "",
     id = id,
     link = link,
     init = init,
+    noint = noint,
     robust = robust,
     firth = firth,
     flic = flic,

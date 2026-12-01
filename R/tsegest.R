@@ -78,7 +78,7 @@
 #'   survival times. Defaults to \code{TRUE}.
 #' @param admin_recensor_only Whether to apply recensoring to administrative
 #'   censoring times only. Defaults to \code{TRUE}. If \code{FALSE},
-#'   recensoring will be applied to the actual censoring times for dropouts.
+#'   recensoring will also be applied to the actual censoring times for dropouts.
 #' @param swtrt_control_only Whether treatment switching occurred only in
 #'   the control group. The default is \code{TRUE}.
 #' @param gridsearch Whether to use grid search to estimate the causal
@@ -99,8 +99,10 @@
 #'   We can set \code{offset} equal to 0 (no offset), and 1 (default), 
 #'   1/30.4375, or 1/365.25 if the time unit is day, month, or year, 
 #'   respectively. 
-#' @param boot Whether to use bootstrap to obtain the confidence
-#'   interval for hazard ratio. Defaults to \code{TRUE}.
+#' @param boot Whether to bootstrap confidence intervals for \eqn{\psi} and
+#'   the hazard ratio. Defaults to \code{TRUE}. If \code{FALSE}, the limits
+#'   for \eqn{\psi} are obtained by grid search or root finding, and the
+#'   hazard ratio interval and p-value are based on the fitted outcome Cox model.
 #' @param n_boot The number of bootstrap samples.
 #' @param seed The seed to reproduce the bootstrap results.
 #' @param nthreads The number of threads to use in bootstrapping (0 means 
@@ -183,13 +185,10 @@
 #' * \code{psi_CI_type}: The type of confidence interval for \code{psi},
 #'   i.e., "grid search", "root finding", or "bootstrap".
 #'   
-#' * \code{logrank_pvalue}: The two-sided p-value of the log-rank test
-#'   for the ITT analysis.
+#' * \code{pvalue}: The two-sided p-value for the treatment effect.
 #'
-#' * \code{cox_pvalue}: The two-sided p-value for treatment effect based on
-#'   the Cox model applied to counterfactual unswitched survival times.
-#'   If \code{boot} is \code{TRUE}, this value represents the 
-#'   bootstrap p-value.
+#' * \code{pvalue_type}: The type of two-sided p-value for the treatment
+#'   effect, either "Cox model" or "bootstrap".
 #'
 #' * \code{hr}: The estimated hazard ratio from the Cox model.
 #'
@@ -238,7 +237,10 @@
 #' 
 #' * \code{switch_missing_summary}: A data frame summarizing missing
 #'   confounding covariates before complete-case filtering, by treatment arm
-#'   among records eligible for the switching model.
+#'   among records eligible for the switching model. It also reports records
+#'   missing any displayed covariate and records included in the model before
+#'   interval splitting; \code{missing} contains the inclusion count for the
+#'   latter row.
 #'
 #' * \code{data_outcome}: The input data for the outcome Cox model
 #'   of counterfactual unswitched survival times. 

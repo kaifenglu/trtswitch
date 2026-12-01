@@ -563,7 +563,8 @@ DataFrameCpp untreated(double psi,
                        const std::vector<double>& rx,
                        const std::vector<double>& censor_time,
                        bool recensor,
-                       bool autoswitch);
+                       bool autoswitch,
+                       const double treat_modifier = 1.0);
 
 DataFrameCpp unswitched(double psi,
                         const std::vector<int>& id,
@@ -573,7 +574,8 @@ DataFrameCpp unswitched(double psi,
                         const std::vector<double>& rx,
                         const std::vector<double>& censor_time,
                         bool recensor,
-                        bool autoswitch);
+                        bool autoswitch,
+                        const double treat_modifier = 1.0);
 
 
 

@@ -380,7 +380,8 @@ Rcpp::List tsesimpcpp(const Rcpp::DataFrame& df,
       for (size_t i = 0; i < n; ++i) zn_col[i] = vb[i] ? 1.0 : 0.0;
     } else if (data.int_cols.count(zj)) {
       const std::vector<int>& vi = data.get<int>(zj);
-      for (size_t i = 0; i < n; ++i) zn_col[i] = static_cast<double>(vi[i]);
+      for (size_t i = 0; i < n; ++i)
+        zn_col[i] = vi[i] == INT_MIN ? NaN : static_cast<double>(vi[i]);
     } else if (data.numeric_cols.count(zj)) {
       const std::vector<double>& vd = data.get<double>(zj);
       std::memcpy(zn_col, vd.data(), n * sizeof(double));
@@ -502,7 +503,8 @@ Rcpp::List tsesimpcpp(const Rcpp::DataFrame& df,
       for (size_t i = 0; i < n; ++i) z_aftn_col[i] = vb[i] ? 1.0 : 0.0;
     } else if (data.int_cols.count(zj)) {
       const std::vector<int>& vi = data.get<int>(zj);
-      for (size_t i = 0; i < n; ++i) z_aftn_col[i] = static_cast<double>(vi[i]);
+      for (size_t i = 0; i < n; ++i)
+        z_aftn_col[i] = vi[i] == INT_MIN ? NaN : static_cast<double>(vi[i]);
     } else if (data.numeric_cols.count(zj)) {
       const std::vector<double>& vd = data.get<double>(zj);
       std::memcpy(z_aftn_col, vd.data(), n * sizeof(double));
@@ -547,6 +549,30 @@ Rcpp::List tsesimpcpp(const Rcpp::DataFrame& df,
       missing_treated.push_back(static_cast<int>(h));
       missing_predictor.push_back(base2_cov[j]);
       missing_count.push_back(count);
+      missing_total.push_back(total);
+    }
+    int total = 0, any_missing = 0, included = 0;
+    for (size_t i = 0; i < n; ++i) {
+      if (treatn[i] != static_cast<int>(h) || pdn[i] != 1) continue;
+      ++total;
+      bool missing = false;
+      for (size_t j = 0; j < p2; ++j)
+        missing = missing || std::isnan(z_aftn(i, q + j));
+      if (missing) ++any_missing;
+      bool complete = idn[i] != INT_MIN && stratumn[i] != INT_MIN &&
+        !std::isnan(timen[i]) && eventn[i] != INT_MIN &&
+        !std::isnan(censor_timen[i]) && swtrtn[i] != INT_MIN;
+      for (size_t j = 0; j < p; ++j)
+        complete = complete && !std::isnan(zn(i, j));
+      for (size_t j = 0; j < qp2; ++j)
+        complete = complete && !std::isnan(z_aftn(i, j));
+      if (complete) ++included;
+    }
+    for (const auto& entry : {std::make_pair("Any covariates missing", any_missing),
+                              std::make_pair("Included in model", included)}) {
+      missing_treated.push_back(static_cast<int>(h));
+      missing_predictor.push_back(entry.first);
+      missing_count.push_back(entry.second);
       missing_total.push_back(total);
     }
   }

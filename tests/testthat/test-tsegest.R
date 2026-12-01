@@ -28,6 +28,35 @@ testthat::test_that("tsegest: logistic g-estimation", {
     swtrt_control_only = TRUE, gridsearch = FALSE,
     alpha = 0.05, ties = "efron", 
     tol = 1.0e-6, offset = 0, boot = FALSE)
+
+  missing_data <- data1
+  missing_data$cov_a <- as.integer(missing_data$bprog)
+  missing_data$cov_b <- as.numeric(missing_data$visit7on)
+  missing_data$baseline <- as.numeric(missing_data$bprog)
+  end <- ave(missing_data$tstop, missing_data$id, FUN = max)
+  candidates <- which(with(missing_data, trtrand == 0 & progressed == 1 &
+    xo == 0 & tstop >= timePFSobs & tstop < end))
+  candidates <- candidates[!duplicated(missing_data$id[candidates])]
+  selected <- candidates[1:3]
+  missing_data$cov_a[selected[1]] <- NA_integer_
+  missing_data$cov_b[selected[1:2]] <- NA_real_
+  missing_data$baseline[selected[3]] <- NA_real_
+  missing_fit <- tsegest(
+    missing_data, id = "id", tstart = "tstart", tstop = "tstop",
+    event = "event", treat = "trtrand", censor_time = "censor_time",
+    pd = "progressed", pd_time = "timePFSobs", swtrt = "xo",
+    swtrt_time = "xotime", base_cov = "baseline",
+    conf_cov = c("cov_a", "cov_b"), ns_df = 3,
+    swtrt_control_only = TRUE, gridsearch = FALSE, offset = 0, boot = FALSE)
+  missing_tab <- missing_fit$switch_missing_summary
+  missing_count <- function(predictor) {
+    missing_tab$missing[missing_tab$predictor == predictor]
+  }
+  missing_total <- unique(missing_tab$total)
+  testthat::expect_equal(missing_count("cov_a"), 1)
+  testthat::expect_equal(missing_count("cov_b"), 2)
+  testthat::expect_equal(missing_count("Any covariates missing"), 2)
+  testthat::expect_equal(missing_count("Included in model"), missing_total - 3)
   
   # last observation within each subject
   data2 <- data1 %>%
@@ -108,7 +137,11 @@ testthat::test_that("tsegest: logistic g-estimation", {
                data = data7, ties = "efron")
   
   hr1 <- as.numeric(exp(cbind(fit$coefficients, confint(fit)))["trtrand",])
-  testthat::expect_equal(hr1, c(fit1$hr, fit1$hr_CI))
+  testthat::expect_equal(c(fit1$hr, fit1$hr_CI), hr1)
+  testthat::expect_equal(fit1$pvalue, summary(fit)$coefficients["trtrand", "Pr(>|z|)"])
+  testthat::expect_identical(fit1$pvalue_type, "Cox model")
+  testthat::expect_identical(fit1$hr_CI_type, "Cox model")
+  testthat::expect_false(any(c("cox_pvalue", "logrank_pvalue") %in% names(fit1)))
 })
 
 testthat::test_that(
@@ -139,6 +172,20 @@ testthat::test_that(
     tol = 1.0e-6, offset = 0, boot = FALSE)
 
   summary_fit <- summary(fit1)
+  testthat::expect_match(
+    tail(summary_fit$reporting$information, 1),
+    "Use adjusted data and parametric survival models for extrapolation.",
+    fixed = TRUE)
+  included <- summary_fit$model_missingness
+  included <- included[included$model == "Outcome" &
+                         included$predictor == "Included in model", ]
+  subjects <- unique(fit1$data_outcome[, c(fit1$settings$id, fit1$settings$treat)])
+  expected <- table(as.character(subjects[[fit1$settings$treat]]))
+  testthat::expect_equal(included$n,
+                         as.integer(expected[included[[fit1$settings$treat]]]))
+  testthat::expect_false(any(grepl(
+    "Model covariate missingness (subjects)",
+    capture.output(print(summary_fit)), fixed = TRUE)))
   out <- capture.output(print(summary_fit))
   population_output <- out[
     seq_len(match(TRUE, grepl("TSEgest reporting checklist", out)) - 1L)
@@ -245,9 +292,16 @@ testthat::test_that(
                                grid_summary$reporting$information[9]))
   testthat::expect_true(any(grepl("TSEgest reporting checklist", out)))
   testthat::expect_true(any(grepl(
-    "Missing switching-model predictors before complete-case filtering", out,
+    "Switching-model predictor missingness and inclusion (observations)", out,
     fixed = TRUE
   )))
+  missing_section <- out[
+    (grep("^TSEg6:", out) + 1L):(grep("^TSEg7:", out) - 1L)]
+  testthat::expect_true(any(grepl(
+    "trtrand\\s+predictor\\s+total\\s+Observations, n \\(%\\)",
+    missing_section)))
+  testthat::expect_true(any(grepl("Any covariates missing",
+                                  missing_section, fixed = TRUE)))
   headings <- c("Analysis population", "TSEg1:", "TSEg4:",
                 "Switching model parameter estimates", "TSEg9:",
                 "Estimation procedure", "TSEg11:",

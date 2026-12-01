@@ -90,15 +90,22 @@ possible strata combinations will be considered in the AFT model.}
 \item{n_eval_z}{The number of points between \code{low_psi} and
 \code{hi_psi} (inclusive) at which to evaluate the Z-statistics.}
 
-\item{treat_modifier}{The optional sensitivity parameter for the
-constant treatment effect assumption.}
+\item{treat_modifier}{A positive scalar sensitivity parameter multiplying
+\code{psi} for the randomized control arm only. Defaults to 1. The active
+arm uses the unmodified \code{psi}, including with two-way switching.
+For participants randomized to active treatment, the reported
+\code{exp(-psi)} is the model-implied survival time ratio comparing
+continuous active treatment with continuous control from randomization.
+For participants randomized to control, the corresponding active-versus-control
+time ratio is \code{exp(-treat_modifier * psi)} and applies to time
+spent on active treatment after switching.}
 
 \item{recensor}{Whether to apply recensoring to counterfactual
 survival times. Defaults to \code{TRUE}.}
 
 \item{admin_recensor_only}{Whether to apply recensoring to administrative
 censoring times only. Defaults to \code{TRUE}. If \code{FALSE},
-recensoring will be applied to the actual censoring times for dropouts.}
+recensoring will also be applied to the actual censoring times for dropouts.}
 
 \item{autoswitch}{Whether to exclude recensoring for treatment arms
 with no switching. Defaults to \code{TRUE}.}
@@ -120,10 +127,10 @@ intervals.}
 \item{tol}{The desired accuracy (convergence tolerance) for \code{psi}
 for the root finding algorithm.}
 
-\item{boot}{Whether to use bootstrap to obtain the confidence
-interval for hazard ratio. Defaults to \code{FALSE}, in which case,
-the confidence interval will be constructed to match the log-rank
-test p-value.}
+\item{boot}{Whether to bootstrap confidence intervals for \eqn{\psi} and
+the hazard ratio. If \code{FALSE} (default), the limits for \eqn{\psi}
+are obtained by grid search or root finding, and the hazard ratio
+interval is constructed to match the ITT log-rank test p-value.}
 
 \item{n_boot}{The number of bootstrap samples.}
 
@@ -144,11 +151,11 @@ is zero, identified using grid search and linear interpolation.
 i.e., "grid search", "root finding", or "bootstrap".
 \item \code{pvalue}: The two-sided p-value.
 \item \code{pvalue_type}: The type of two-sided p-value for treatment effect,
-i.e., "log-rank" or "bootstrap".
+i.e., "ITT log-rank" or "bootstrap".
 \item \code{hr}: The estimated hazard ratio from the Cox model.
 \item \code{hr_CI}: The confidence interval for hazard ratio.
 \item \code{hr_CI_type}: The type of confidence interval for hazard ratio,
-either "log-rank p-value" or "bootstrap".
+either "ITT log-rank p-value" or "bootstrap".
 \item \code{event_summary}: A data frame containing the count and percentage
 of deaths and switches by treatment arm.
 \item \code{eval_z}: A data frame containing the Z-statistics for treatment
@@ -202,7 +209,9 @@ are obtained as follows:
 the log-rank test (default), Cox model, or parametric survival/AFT
 model, using counterfactual \emph{untreated} survival times for
 both arms:
-\deqn{U_{i,\psi} = T_{C_i} + e^{\psi}T_{E_i}}
+\deqn{U_{i,\psi} = T_{C_i} + e^{k_i\psi}T_{E_i}}
+where \eqn{k_i} is \code{treat_modifier} for the control arm and 1
+for the active arm.
 \item Compute counterfactual survival times for control patients using
 the estimated \eqn{\psi}.
 \item Fit a Cox model to the observed survival times for the treatment group

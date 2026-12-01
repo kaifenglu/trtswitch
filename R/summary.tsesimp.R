@@ -5,6 +5,24 @@
 #' @param object An object of class \code{tsesimp}.
 #' @param ... Additional arguments passed to or from other methods.
 #'
+#' @details The \code{model_missingness} component reports distinct subjects
+#' by treatment arm and model, with columns \code{predictor}, \code{n},
+#' \code{total}, and \code{pct}. It includes each covariate (including
+#' stratification variables), \code{Any covariate missing}, and
+#' \code{Included in model}. Percentages use subjects with eligible input
+#' records as the denominator, before covariate complete-case filtering.
+#' Missingness means that at least one eligible record has a missing value;
+#' inclusion counts distinct IDs in the retained model input data. Other
+#' model requirements may also exclude subjects. With longitudinal data,
+#' subjects with both missing and retained complete records can appear in
+#' both counts. This component is not printed as part of the summary.
+#' TSEs5 prints expanded predictor missingness and inclusion among eligible
+#' pre-filter observations. Its total is the number of such observations;
+#' the included count reflects all model
+#' requirements, not only the displayed predictors. In the corresponding
+#' \code{aft_missing_predictors} component, \code{missing} and
+#' \code{missing_pct} hold the included count and percentage on that row.
+#'
 #' @return An object of class \code{summary.tsesimp} containing the analysis
 #' population, reporting checklist, treatment effect estimates, AFT and
 #' outcome-model parameter estimates, and bootstrap summary.
@@ -169,17 +187,17 @@ summary.tsesimp <- function(object, ...) {
       paste0("Parametric model: accelerated failure time with ",
              settings$aft_dist,
              " distribution; AFT covariates: ", aft_covariates,
-             ". Its appropriateness must be assessed outside ", 
-             "the fitted object."),
+             ". Residual plots from plot(object) are helpful for model ",
+             "diagnostics and assessing model adequacy."),
       paste0("The no-unmeasured-confounding assumption cannot be assessed ",
              "from the fitted object; justify it using clinical knowledge ",
              "and, where useful, a directed acyclic graph."),
       paste0("Inspect p_km_switch from plot(object) to assess time from the ",
              "secondary baseline to switching and possible time-dependent ",
              "confounding."),
-      paste0("AFT-model base2_cov missingness is summarized below by ",
-             "treatment arm among post-progression candidates; complete-case ",
-             "analysis was used."),
+      paste0("AFT-model base2_cov missingness among post-progression ",
+             "candidates is summarized below by treatment arm before ",
+             "complete-case filtering; complete-case analysis was used."),
       paste0("Causal parameter estimates, including causal survival time ",
              "ratios and confidence intervals, are shown below."),
       paste0("Outcome model: Cox PH for counterfactual unswitched survival; ",
@@ -198,7 +216,8 @@ summary.tsesimp <- function(object, ...) {
       paste0("Sensitivity to key assumptions cannot be determined from one ",
              "fitted object; fit and compare models with alternative ",
              "parametric distributions and covariate sets in terms of ",
-             "treatment effects, survival extrapolations, AIC, and BIC.")
+             "treatment effects, survival extrapolations, AIC, and BIC. ",
+             "Use adjusted data and parametric survival models for extrapolation.")
     ),
     stringsAsFactors = FALSE
   )
@@ -206,6 +225,7 @@ summary.tsesimp <- function(object, ...) {
   out <- list(
     call = object$call,
     population = population,
+    model_missingness = summarize_model_subjects(object),
     estimates = estimates,
     aft_estimates = aft_estimates,
     aft_missing_predictors = aft_missing_predictors,
@@ -292,12 +312,8 @@ print.summary.tsesimp <- function(x,
       aft_estimates <- format_parameter_estimates(x$aft_estimates)
       print(aft_estimates, row.names = FALSE, ...)
     } else if (index == 5L && !is.null(x$aft_missing_predictors)) {
-      cat("\nMissing AFT-model predictors before complete-case filtering\n")
-      missing_predictors <- x$aft_missing_predictors
-      missing_predictors$missing_pct <- formatC(
-        missing_predictors$missing_pct, format = "f", digits = 1
-      )
-      print(missing_predictors, row.names = FALSE, ...)
+      cat("\nAFT-model predictor missingness and inclusion (observations)\n")
+      print_missing_observations(x$aft_missing_predictors, ...)
     } else if (index == 6L) {
       cat("\nCausal parameter estimates (", format(x$conf_level, trim = TRUE),
           "% confidence intervals)\n", sep = "")

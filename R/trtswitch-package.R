@@ -79,9 +79,10 @@
 #' @importFrom Rcpp evalCpp
 #' @importFrom RcppParallel setThreadOptions RcppParallelLibs
 #' @importFrom parallel detectCores
-#' @importFrom stats as.formula complete.cases formula model.frame 
+#' @importFrom stats as.formula ave complete.cases formula model.frame 
 #' @importFrom stats model.matrix na.omit na.pass pchisq plogis qnorm 
 #' @importFrom stats rbinom rexp sd setNames terms
+#' @importFrom utils tail
 #' @importFrom rlang .data
 #' @importFrom data.table data.table dcast fifelse nafill rbindlist rleidv
 #' @importFrom data.table setDT setnames setorderv shift .I .N .SD :=

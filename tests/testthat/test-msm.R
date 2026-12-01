@@ -90,6 +90,21 @@ testthat::test_that("msm: pooled logistic regression switching model", {
   testthat::expect_true(any(grepl("Call:", printed_fit, fixed = TRUE)))
   
   summary_fit <- summary(fit1)
+  testthat::expect_match(
+    tail(summary_fit$reporting$information, 1),
+        paste0("Use weighted survival outcome data and parametric survival ",
+          "models for extrapolation."),
+    fixed = TRUE)
+  included <- summary_fit$model_missingness
+  included <- included[included$model == "Outcome" &
+                         included$predictor == "Included in model", ]
+  subjects <- unique(fit1$data_outcome[, c(fit1$settings$id, fit1$settings$treat)])
+  expected <- table(as.character(subjects[[fit1$settings$treat]]))
+  testthat::expect_equal(included$n,
+                         as.integer(expected[included[[fit1$settings$treat]]]))
+  testthat::expect_false(any(grepl(
+    "Model covariate missingness (subjects)",
+    capture.output(print(summary_fit)), fixed = TRUE)))
   testthat::expect_s3_class(summary_fit, "summary.msm")
   testthat::expect_identical(summary_fit$call, fit1$call)
   testthat::expect_true(all(c(
@@ -103,14 +118,14 @@ testthat::test_that("msm: pooled logistic regression switching model", {
   testthat::expect_identical(summary_fit$reporting$item, paste0("MSM", 1:10))
   testthat::expect_match(
     summary_fit$reporting$information[10],
-    "and categorical-variable definitions\\.$"
+    "and categorical-variable definitions\\. Use weighted survival outcome data"
   )
   truncated_fit <- fit1
   truncated_fit$settings$trunc <- 0.01
   testthat::expect_match(
     summary(truncated_fit)$reporting$information[10],
     paste0("categorical-variable definitions, and truncation percentiles ",
-           "including no truncation\\.$")
+           "including no truncation\\. Use weighted survival outcome data")
   )
   testthat::expect_match(
     summary_fit$reporting$information[8],
@@ -159,6 +174,16 @@ testthat::test_that("msm: pooled logistic regression switching model", {
                          "includes post-switching data")
   
   printed_summary <- capture.output(print(summary_fit))
+  expected_weights <- summary_fit$weight_summary[, c(
+    "trtrand", "N", "Min", "Q1", "Median", "Mean", "Q3", "Max"
+  )]
+  weight_lines <- capture.output(print(
+    expected_weights, row.names = FALSE,
+    digits = max(3L, getOption("digits") - 3L)))
+  weight_start <- match("Weight distribution", printed_summary)
+  testthat::expect_identical(
+    printed_summary[weight_start + seq_along(weight_lines)], weight_lines)
+  testthat::expect_identical(summary_fit$weight_summary, fit1$weight_summary)
   population_output <- printed_summary[
     seq_len(match(TRUE, grepl("MSM reporting checklist", printed_summary)) - 1L)
   ]

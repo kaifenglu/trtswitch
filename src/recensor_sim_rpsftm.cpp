@@ -27,6 +27,7 @@ DataFrameCpp f_untreated(
     const std::vector<int>& treat,
     const std::vector<double>& rx,
     const std::vector<double>& censor_time,
+    const double treat_modifier,
     const int recensor_type,
     const bool autoswitch) {
   
@@ -40,18 +41,23 @@ DataFrameCpp f_untreated(
     }
   }
   
-  double a = std::exp(psi);
+  double a0 = std::exp(psi * treat_modifier);
+  double a1 = std::exp(psi);
   std::vector<double> u_star(n);
-  for (size_t i = 0; i < n; ++i) 
-    u_star[i] = time[i] * ((1 - rx[i]) + rx[i] * a);
+  for (size_t i = 0; i < n; ++i) {
+    double acceleration = treat[i] == 0 ? a0 : a1;
+    u_star[i] = time[i] * ((1 - rx[i]) + rx[i] * acceleration);
+  }
   std::vector<double> t_star = u_star;
   std::vector<int> d_star = event;
   
   if (recensor_type == 1) { // recensor all patients
     std::vector<double> c_star(n);
-    double multiplier = std::min(1.0, a);
-    for (size_t i=0; i<n; i++) 
-      c_star[i] = censor_time[i] * multiplier;
+    double multiplier0 = std::min(1.0, a0);
+    double multiplier1 = std::min(1.0, a1);
+    for (size_t i = 0; i < n; i++)
+      c_star[i] = censor_time[i] *
+        (treat[i] == 0 ? multiplier0 : multiplier1);
     
     if (autoswitch) {
       std::vector<double> rx1, rx0;
@@ -80,9 +86,11 @@ DataFrameCpp f_untreated(
     }
   } else if (recensor_type == 2) { // recensor only switchers
     std::vector<double> c_star(n);
-    double multiplier = std::min(1.0, a);
-    for (size_t i = 0; i < n; ++i) 
-      c_star[i] = censor_time[i] * multiplier;
+    double multiplier0 = std::min(1.0, a0);
+    double multiplier1 = std::min(1.0, a1);
+    for (size_t i = 0; i < n; ++i)
+      c_star[i] = censor_time[i] *
+        (treat[i] == 0 ? multiplier0 : multiplier1);
     
     if (autoswitch) {
       std::vector<double> rx1, rx0;
@@ -163,6 +171,7 @@ DataFrameCpp f_unswitched(
     const std::vector<int>& treat,
     const std::vector<double>& rx,
     const std::vector<double>& censor_time,
+    const double treat_modifier,
     const int recensor_type,
     const bool autoswitch) {
   
@@ -176,12 +185,12 @@ DataFrameCpp f_unswitched(
     }
   }
   
-  double a = std::exp(psi), a1 = std::exp(-psi);
+  double a0 = std::exp(psi * treat_modifier), a1 = std::exp(-psi);
   std::vector<double> u_star(n), t_star(n);
   std::vector<int> d_star(n);
   for (size_t i = 0; i < n; ++i) {
     if (treat[i] == 0) {
-      u_star[i] = time[i] * ((1 - rx[i]) + rx[i] * a);
+      u_star[i] = time[i] * ((1 - rx[i]) + rx[i] * a0);
     } else {
       u_star[i] = time[i] * (rx[i] + (1 - rx[i]) * a1);
     }
@@ -191,7 +200,7 @@ DataFrameCpp f_unswitched(
   
   if (recensor_type == 1) { // recensor all patients
     std::vector<double> c_star(n);
-    double c0 = std::min(1.0, a), c1 = std::min(1.0, a1);
+    double c0 = std::min(1.0, a0), c1 = std::min(1.0, a1);
     for (size_t i = 0; i < n; ++i) {
       if (treat[i] == 0) c_star[i] = censor_time[i] * c0;
       else c_star[i] = censor_time[i] * c1;
@@ -224,7 +233,7 @@ DataFrameCpp f_unswitched(
     }
   } else if (recensor_type == 2) { // recensor only switchers
     std::vector<double> c_star(n);
-    double c0 = std::min(1.0, a), c1 = std::min(1.0, a1);
+    double c0 = std::min(1.0, a0), c1 = std::min(1.0, a1);
     for (size_t i = 0; i < n; ++i) {
       if (treat[i] == 0) c_star[i] = censor_time[i] * c0;
       else c_star[i] = censor_time[i] * c1;
@@ -315,8 +324,8 @@ double f_est_psi_rpsftm(
     const double target) {
   
   DataFrameCpp Sstar = f_untreated(
-    psi * treat_modifier, n, id, time, event, treat,
-    rx, censor_time, recensor_type, autoswitch);
+    psi, n, id, time, event, treat,
+    rx, censor_time, treat_modifier, recensor_type, autoswitch);
   
   Sstar.push_back(stratum, "ustratum");
   DataFrameCpp df = lrtestcpp(Sstar, {"ustratum"}, "treated", "t_star", "", "d_star");
@@ -356,8 +365,10 @@ double f_est_psi_rpsftm(
 //'   parameter \eqn{\psi}.
 //' @param hi_psi Upper bound for the search interval of the causal 
 //'   parameter \eqn{\psi}.
-//' @param treat_modifier Sensitivity parameter modifying the constant 
-//'   treatment effect assumption.
+//' @param treat_modifier Positive finite sensitivity parameter multiplying
+//'   \eqn{\psi} for the control arm only. The active arm uses the
+//'   unmodified \eqn{\psi}. It scales control-arm counterfactual times
+//'   and applicable recensoring times.
 //' @param recensor_type Type of recensoring to apply:
 //'   \itemize{
 //'     \item 0: No recensoring
@@ -448,6 +459,9 @@ Rcpp::DataFrame recensor_sim_rpsftm(
     const bool boot = true,
     const size_t n_boot = 100,
     const int seed = 0) {
+
+  if (!std::isfinite(treat_modifier) || treat_modifier <= 0.0)
+    throw std::invalid_argument("treat_modifier must be positive and finite");
   
   std::string str1 = "recensor_type = ";
   str1 += std::to_string(recensor_type) + ", admin_recensor_only = " + 
@@ -517,8 +531,9 @@ Rcpp::DataFrame recensor_sim_rpsftm(
                    
                    // run Cox model to obtain the hazard ratio estimate
                    DataFrameCpp data_outcome = f_unswitched(
-                     psihat*treat_modifier, n, idb, timeb, eventb, treatb,
-                     rxb, censor_timeb, recensor_type, autoswitch);
+                     psihat, n, idb, timeb, eventb, treatb,
+                     rxb, censor_timeb, treat_modifier, recensor_type,
+                     autoswitch);
                    
                    data_outcome.push_back(stratumb, "ustratum");
                    
@@ -758,7 +773,7 @@ Rcpp::DataFrame recensor_sim_rpsftm(
     }
     
     if (std::any_of(loghrhats.begin(), loghrhats.end(), 
-                    [](bool x){ return std::isnan(x); }))  {
+                    [](double x){ return std::isnan(x); }))  {
       std::string str2 = "invalid log HR estimate using boot for iter ";
       str2 += std::to_string(iter) + "\n" + 
         "bootstrap SD based on valid log HR estimates only" + "\n";
@@ -788,8 +803,8 @@ Rcpp::DataFrame recensor_sim_rpsftm(
     
     // proportion of recensored events among control patients
     DataFrameCpp Sstar = f_untreated(
-      psihat[iter] * treat_modifier, n, id, time, event, 
-      treat, rx, censor_time, recensor_type, autoswitch);
+      psihat[iter], n, id, time, event,
+      treat, rx, censor_time, treat_modifier, recensor_type, autoswitch);
     
     std::vector<int> d_star = Sstar.get<int>("d_star");
     std::vector<int> recensored(n);

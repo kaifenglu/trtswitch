@@ -303,7 +303,8 @@ Rcpp::List ipcwcpp(const Rcpp::DataFrame df,
       for (size_t i = 0; i < n; ++i) zn_col[i] = vb[i] ? 1.0 : 0.0;
     } else if (data.int_cols.count(zj)) {
       const std::vector<int>& vi = data.get<int>(zj);
-      for (size_t i = 0; i < n; ++i) zn_col[i] = static_cast<double>(vi[i]);
+      for (size_t i = 0; i < n; ++i)
+        zn_col[i] = vi[i] == INT_MIN ? NaN : static_cast<double>(vi[i]);
     } else if (data.numeric_cols.count(zj)) {
       const std::vector<double>& vd = data.get<double>(zj);
       std::memcpy(zn_col, vd.data(), n * sizeof(double));
@@ -426,7 +427,8 @@ Rcpp::List ipcwcpp(const Rcpp::DataFrame df,
     } else if (data.int_cols.count(zj)) {
       const std::vector<int>& vi = data.get<int>(zj);
       for (size_t i = 0; i < n; ++i) 
-        z_lgs_denn_col[i] = z_cox_denn_col[i] = static_cast<double>(vi[i]);
+        z_lgs_denn_col[i] = z_cox_denn_col[i] =
+          vi[i] == INT_MIN ? NaN : static_cast<double>(vi[i]);
     } else if (data.numeric_cols.count(zj)) {
       const std::vector<double>& vd = data.get<double>(zj);
       std::memcpy(z_lgs_denn_col, vd.data(), n * sizeof(double));
@@ -461,6 +463,19 @@ Rcpp::List ipcwcpp(const Rcpp::DataFrame df,
     if (idn[i] != INT_MIN && !std::isnan(tstopn[i])) {
       raw_os_time[idn[i]] = std::max(raw_os_time[idn[i]], tstopn[i]);
     }
+  }
+  std::vector<double> retained_os_time(raw_os_time.size(),
+                                       -std::numeric_limits<double>::infinity());
+  std::vector<unsigned char> retained(n, 1);
+  for (size_t i = 0; i < n; ++i) {
+    if (idn[i] == INT_MIN || stratumn[i] == INT_MIN ||
+        std::isnan(tstartn[i]) || std::isnan(tstopn[i]) ||
+        eventn[i] == INT_MIN || treatn[i] == INT_MIN ||
+        swtrtn[i] == INT_MIN) retained[i] = 0;
+    for (size_t j = 0; j < q + p2; ++j)
+      if (std::isnan(z_lgs_denn(i, j))) retained[i] = 0;
+    if (retained[i])
+      retained_os_time[idn[i]] = std::max(retained_os_time[idn[i]], tstopn[i]);
   }
   std::vector<int> missing_treated;
   std::vector<std::string> missing_model, missing_predictor;
@@ -511,6 +526,36 @@ Rcpp::List ipcwcpp(const Rcpp::DataFrame df,
         missing_total.push_back(total);
       }
     }
+    for (size_t m = 0; m < (stabilized_weights ? 2u : 1u); ++m) {
+      int total = 0, any_missing = 0, included = 0;
+      for (size_t i = 0; i < n; ++i) {
+        bool eligible = idn[i] != INT_MIN &&
+          treatn[i] == static_cast<int>(h) &&
+          ((swtrtn[i] == 1 && tstartn[i] < swtrt_timen[i]) ||
+           (swtrtn[i] == 0 && (!logistic_switching_model ||
+                               tstopn[i] < raw_os_time[idn[i]])));
+        if (!eligible) continue;
+        ++total;
+        bool missing = false;
+        for (size_t j = 0; j < p2; ++j) {
+          if (m == 0 || std::find(numerator.begin(), numerator.end(),
+                                  denominator[j]) != numerator.end())
+            missing = missing || std::isnan(z_lgs_denn(i, q + j));
+        }
+        if (missing) ++any_missing;
+        if (retained[i] &&
+            (swtrtn[i] == 1 || !logistic_switching_model ||
+             tstopn[i] < retained_os_time[idn[i]])) ++included;
+      }
+      for (const auto& entry : {std::make_pair("Any covariates missing", any_missing),
+                                std::make_pair("Included in model", included)}) {
+        missing_treated.push_back(static_cast<int>(h));
+        missing_model.push_back(m == 0 ? "Denominator" : "Numerator");
+        missing_predictor.push_back(entry.first);
+        missing_count.push_back(entry.second);
+        missing_total.push_back(total);
+      }
+    }
   }
   DataFrameCpp switch_missing_summary;
   switch_missing_summary.push_back(std::move(missing_treated), "treated");
@@ -536,20 +581,7 @@ Rcpp::List ipcwcpp(const Rcpp::DataFrame df,
   }
   
   // exclude observations with missing values
-  std::vector<unsigned char> sub(n,1);
-  for (size_t i = 0; i < n; ++i) {
-    if (idn[i] == INT_MIN || stratumn[i] == INT_MIN || 
-        std::isnan(tstartn[i]) || std::isnan(tstopn[i]) || 
-        eventn[i] == INT_MIN || treatn[i] == INT_MIN || 
-        swtrtn[i] == INT_MIN) {
-      sub[i] = 0; continue;
-    }
-    for (size_t j = 0; j < q + p2; ++j) {
-      if (std::isnan(z_lgs_denn(i,j))) { sub[i] = 0; break; }
-    }
-  }
-  
-  std::vector<size_t> keep = which(sub);
+  std::vector<size_t> keep = which(retained);
   if (keep.empty())
     throw std::invalid_argument("no observations without missing values");
   subset_in_place(idn, keep);
@@ -1248,7 +1280,7 @@ Rcpp::List ipcwcpp(const Rcpp::DataFrame df,
                      
                      ListCpp fit_den = logisregcpp(
                        data1, "cross", covariates_lgs_den, "", "", "", 
-                       "uid", "logit", init, 0, firth, flic, 0, alpha);
+                       "uid", "logit", init, 0, 0, firth, flic, 0, alpha);
                      DataFrameCpp sumstat_den = fit_den.get<DataFrameCpp>("sumstat");
                      if (sumstat_den.get<unsigned char>("fail")[0]) fail = true;
                      DataFrameCpp f_den = fit_den.get<DataFrameCpp>("fitted");
@@ -1256,7 +1288,7 @@ Rcpp::List ipcwcpp(const Rcpp::DataFrame df,
                      
                      ListCpp fit_num = logisregcpp(
                        data1, "cross", covariates_lgs_num, "", "", "", 
-                       "uid", "logit", init, 0, firth, flic, 0, alpha);
+                       "uid", "logit", init, 0, 0, firth, flic, 0, alpha);
                      DataFrameCpp sumstat_num = fit_num.get<DataFrameCpp>("sumstat");
                      if (sumstat_num.get<unsigned char>("fail")[0]) fail = true;
                      DataFrameCpp f_num = fit_num.get<DataFrameCpp>("fitted");

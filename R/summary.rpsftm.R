@@ -5,6 +5,18 @@
 #' @param object An object of class \code{rpsftm}.
 #' @param ... Additional arguments passed to or from other methods.
 #'
+#' @details The \code{model_missingness} component reports distinct subjects
+#' by treatment arm and model, with columns \code{predictor}, \code{n},
+#' \code{total}, and \code{pct}. It includes each covariate (including
+#' stratification variables), \code{Any covariate missing}, and
+#' \code{Included in model}. Percentages use subjects with eligible input
+#' records as the denominator, before covariate complete-case filtering.
+#' Missingness means that at least one eligible record has a missing value;
+#' inclusion counts distinct IDs in the retained model input data. Other
+#' model requirements may also exclude subjects. With longitudinal data,
+#' subjects with both missing and retained complete records can appear in
+#' both counts. This component is not printed as part of the summary.
+#'
 #' @return An object of class \code{summary.rpsftm} containing the analysis
 #' population, reporting checklist, estimation procedure, treatment effect
 #' estimates, outcome-model parameter estimates, and bootstrap summary.
@@ -129,13 +141,16 @@ summary.rpsftm <- function(object, ...) {
       paste0("The common treatment-effect assumption cannot be assessed ", 
              "from the fitted object; justify it using clinical and external ",
              "evidence."),
-      paste0("Structural model: U_{i,\\psi} = T_{C_i} + e^{\\psi} T_{E_i}, ",
+      paste0("Structural model: U_{i,\\psi} = T_{C_i} + e^{k_i\\psi} T_{E_i}, ",
               "where U_{i,\\psi} is the counterfactual survival time for ",
               "participant i had they remained untreated, and T_{C_i} and ",
               "T_{E_i} are the observed times spent receiving control and ",
-              "experimental treatment, respectively. The parameter \\psi ",
-              "quantifies the causal treatment effect, with e^{-\\psi} ",
-              "representing the causal survival time ratio. Treatment exposure ",
+              "experimental treatment, respectively. The modifier k_i is ",
+              settings$treat_modifier, " for participants randomized to control ",
+              "and 1 for those randomized to treatment. The parameter \\psi ",
+              "quantifies the active-arm causal treatment effect, with e^{-\\psi} ",
+              "representing the causal survival time ratio in the active arm. ",
+              "Treatment exposure ",
               "is represented by ", settings$rx, ", the proportion of observed ",
               "time spent receiving experimental treatment. The interpretation ",
               "of this exposure measure and the plausibility of the structural ",
@@ -174,7 +189,8 @@ summary.rpsftm <- function(object, ...) {
              "extrapolations to alternative treatment-effect modifiers ",
              "and adjustment methods cannot be ",
              "determined from one fitted object; fit and report the relevant ",
-             "analyses separately.")
+             "analyses separately. Use adjusted data and parametric survival ",
+             "models for extrapolation.")
     ),
     stringsAsFactors = FALSE
   )
@@ -182,6 +198,7 @@ summary.rpsftm <- function(object, ...) {
   out <- list(
     call = object$call,
     population = population,
+    model_missingness = summarize_model_subjects(object),
     estimation = estimation,
     estimates = estimates,
     outcome_estimates = outcome_estimates,
@@ -190,11 +207,7 @@ summary.rpsftm <- function(object, ...) {
     hr_CI = object$hr_CI,
     hr_CI_type = object$hr_CI_type,
     pvalue = object$pvalue,
-    pvalue_type = if (identical(object$pvalue_type, "log-rank")) {
-      "ITT log-rank"
-    } else {
-      object$pvalue_type
-    },
+    pvalue_type = object$pvalue_type,
     bootstrap = bootstrap,
     reporting = reporting
   )

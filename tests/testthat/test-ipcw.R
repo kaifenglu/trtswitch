@@ -85,6 +85,21 @@ testthat::test_that("ipcw: pooled logistic regression switching model", {
   testthat::expect_true("switch_missing_summary" %in% names(fit1))
   
   summary_fit <- summary(fit1)
+  testthat::expect_match(
+    tail(summary_fit$reporting$information, 1),
+        paste0("Use weighted survival outcome data and parametric survival ",
+          "models for extrapolation."),
+    fixed = TRUE)
+  included <- summary_fit$model_missingness
+  included <- included[included$model == "Outcome" &
+                         included$predictor == "Included in model", ]
+  subjects <- unique(fit1$data_outcome[, c(fit1$settings$id, fit1$settings$treat)])
+  expected <- table(as.character(subjects[[fit1$settings$treat]]))
+  testthat::expect_equal(included$n,
+                         as.integer(expected[included[[fit1$settings$treat]]]))
+  testthat::expect_false(any(grepl(
+    "Model covariate missingness (subjects)",
+    capture.output(print(summary_fit)), fixed = TRUE)))
   testthat::expect_s3_class(summary_fit, "summary.ipcw")
   testthat::expect_true(all(c(
     "covariate_balance", "positivity_flags", "switch_estimates",
@@ -110,14 +125,14 @@ testthat::test_that("ipcw: pooled logistic regression switching model", {
   testthat::expect_identical(summary_fit$reporting$item, paste0("IPCW", 1:10))
   testthat::expect_match(
     summary_fit$reporting$information[10],
-    "and categorical-variable definitions\\.$"
+    "and categorical-variable definitions\\. Use weighted survival outcome data"
   )
   truncated_fit <- fit1
   truncated_fit$settings$trunc <- 0.01
   testthat::expect_match(
     summary(truncated_fit)$reporting$information[10],
     paste0("categorical-variable definitions, and truncation percentiles ",
-           "including no truncation\\.$")
+           "including no truncation\\. Use weighted survival outcome data")
   )
   testthat::expect_match(
     summary_fit$reporting$information[8],
@@ -145,6 +160,16 @@ testthat::test_that("ipcw: pooled logistic regression switching model", {
     fit1$fit_outcome$parest$sebeta
   )
   printed <- capture.output(print(summary_fit))
+  expected_weights <- summary_fit$weight_summary[, c(
+    "trtrand", "N", "Min", "Q1", "Median", "Mean", "Q3", "Max"
+  )]
+  weight_lines <- capture.output(print(
+    expected_weights, row.names = FALSE,
+    digits = max(3L, getOption("digits") - 3L)))
+  weight_start <- match("Weight distribution", printed)
+  testthat::expect_identical(printed[weight_start + seq_along(weight_lines)],
+                             weight_lines)
+  testthat::expect_identical(summary_fit$weight_summary, fit1$weight_summary)
   population_output <- printed[
     seq_len(match(TRUE, grepl("IPCW reporting checklist", printed)) - 1L)
   ]
@@ -235,6 +260,25 @@ testthat::test_that("ipcw: time-dependent covariates Cox switching model", {
   }, integer(1))
   testthat::expect_equal(unname(missing_totals), as.integer(expected_totals))
   summary_fit2 <- summary(fit2)
+  missing_output <- capture.output(print(summary_fit2))
+  expected_weights <- summary_fit2$weight_summary[, c(
+    "bras.f", "N", "Min", "Q1", "Median", "Mean", "Q3", "Max"
+  )]
+  testthat::expect_equal(nrow(expected_weights), 2L)
+  weight_lines <- capture.output(print(
+    expected_weights, row.names = FALSE,
+    digits = max(3L, getOption("digits") - 3L)))
+  weight_start <- match("Weight distribution", missing_output)
+  testthat::expect_identical(
+    missing_output[weight_start + seq_along(weight_lines)], weight_lines)
+  section <- missing_output[
+    (grep("^IPCW6:", missing_output) + 1L):(grep("^IPCW7:", missing_output) - 1L)]
+  first_row <- function(arm, model) {
+    grep(paste0("^\\s*", arm, "\\s+", model, "\\s+"), section)[1]
+  }
+  positions <- c(first_row("CT", "Denominator"), first_row("CT", "Numerator"),
+                 first_row("MTA", "Denominator"), first_row("MTA", "Numerator"))
+  testthat::expect_true(all(!is.na(positions)) && all(diff(positions) > 0))
   testthat::expect_match(
     summary_fit2$reporting$information[4],
     "cox model with time-dependent covariates"

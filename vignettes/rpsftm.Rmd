@@ -69,7 +69,7 @@ This illustrates that recensoring must be applied to all patients in treatment a
 
 
 # Common Treatment Effect Assumption
-A key assumption for the validity of the RPSFTM is the existence of a common treatment effect, meaning that the time ratio, $e^{-\psi}$, remains constant regardless of when treatment switching occurs. However, since treatment switching often happens after disease progression, the treatment effect post-progression may be weaker than the effect observed immediately following randomization. To account for this in sensitivity analyses, the `treat_modifier` parameter in the `rpsftm` function can be set to a value between 0 and 1, effectively diluting $\psi$ by multiplying it by `treat_modifier`.
+A key assumption for the validity of the RPSFTM is the existence of a common treatment effect, meaning that the time ratio, $e^{-\psi}$, remains constant regardless of when treatment switching occurs. However, since treatment switching often happens after disease progression, the treatment effect post-progression may be weaker than the effect observed immediately following randomization. For sensitivity analyses, `treat_modifier` multiplies $\psi$ for the control arm only; the active arm uses the unmodified $\psi$, including when switching occurs in both arms. For example, `treat_modifier = 0.5` halves the log treatment effect for control-arm patients. The same arm-specific modifier is used in the counterfactual times and recensoring.
 
 # Estimation of $\psi$
 For a fixed value of $\psi$, we can construct the counterfactual untreated survival times $U_{i,\psi}^*$ and the corresponding event indicators $\Delta_{i,\psi}^*$. The `psi_test` parameter specifies the method used to estimate $\psi$. 

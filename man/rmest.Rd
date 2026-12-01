@@ -29,7 +29,9 @@ rmest(
 \item{event}{The name of the event variable in the input data.}
 
 \item{milestone}{The milestone time at which to calculate the
-restricted mean survival time.}
+restricted mean survival time. It must not exceed the largest observed
+time in at least one stratum; strata with shorter follow-up are omitted
+with a warning.}
 
 \item{conflev}{The level of the two-sided confidence interval for
 the survival probabilities. Defaults to 0.95.}

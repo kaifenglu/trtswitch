@@ -5,6 +5,7 @@
 ^\.\.Rcheck$
 ^data-raw$
 ^notes$
+^manuscript$
 ^docs$
 ^_pkgdown\.yml$
 ^pkgdown$

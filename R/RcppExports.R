@@ -5,12 +5,12 @@ ipcwcpp <- function(df, id, stratum, tstart, tstop, event, treat, swtrt, swtrt_t
     .Call(`_trtswitch_ipcwcpp`, df, id, stratum, tstart, tstop, event, treat, swtrt, swtrt_time, base_cov, numerator, denominator, logistic_switching_model, strata_main_effect_only, ns_df, firth, flic, stabilized_weights, trunc, trunc_upper_only, swtrt_control_only, alpha, ties, boot, n_boot, seed)
 }
 
-ipecpp <- function(df, id, stratum, time, event, treat, rx, censor_time, base_cov, aft_dist, strata_main_effect_only, low_psi, hi_psi, treat_modifier, recensor, admin_recensor_only, autoswitch, root_finding, alpha, ties, tol, boot, n_boot, seed) {
+ipecpp <- function(df, id, stratum, time, event, treat, rx, censor_time, base_cov, aft_dist, strata_main_effect_only, low_psi, hi_psi, treat_modifier, recensor = TRUE, admin_recensor_only = TRUE, autoswitch = TRUE, root_finding = "brent", alpha = 0.05, ties = "efron", tol = 1.0e-6, boot = FALSE, n_boot = 1000L, seed = 0L) {
     .Call(`_trtswitch_ipecpp`, df, id, stratum, time, event, treat, rx, censor_time, base_cov, aft_dist, strata_main_effect_only, low_psi, hi_psi, treat_modifier, recensor, admin_recensor_only, autoswitch, root_finding, alpha, ties, tol, boot, n_boot, seed)
 }
 
-logisregRcpp <- function(data, event, covariates, freq, weight, offset, id, link, init, robust, firth, flic, plci, alpha, maxiter, eps) {
-    .Call(`_trtswitch_logisregRcpp`, data, event, covariates, freq, weight, offset, id, link, init, robust, firth, flic, plci, alpha, maxiter, eps)
+logisregRcpp <- function(data, event, covariates, freq, weight, offset, id, link, init, noint, robust, firth, flic, plci, alpha, maxiter, eps) {
+    .Call(`_trtswitch_logisregRcpp`, data, event, covariates, freq, weight, offset, id, link, init, noint, robust, firth, flic, plci, alpha, maxiter, eps)
 }
 
 msmcpp <- function(df, id, stratum, tstart, tstop, event, treat, swtrt, swtrt_time, base_cov, numerator, denominator, strata_main_effect_only, ns_df, firth, flic, stabilized_weights, trunc, trunc_upper_only, swtrt_control_only, treat_alt_interaction, alpha, ties, boot, n_boot, seed) {
@@ -47,8 +47,10 @@ msmcpp <- function(df, id, stratum, tstart, tstop, event, treat, swtrt, swtrt_ti
 #'   parameter \eqn{\psi}.
 #' @param hi_psi Upper bound for the search interval of the causal 
 #'   parameter \eqn{\psi}.
-#' @param treat_modifier Sensitivity parameter modifying the constant 
-#'   treatment effect assumption.
+#' @param treat_modifier Positive finite sensitivity parameter multiplying
+#'   \eqn{\psi} for the control arm only. The active arm uses the
+#'   unmodified \eqn{\psi}. It scales control-arm counterfactual times
+#'   and applicable recensoring times.
 #' @param recensor_type Type of recensoring to apply:
 #'   \itemize{
 #'     \item 0: No recensoring
@@ -117,7 +119,7 @@ recensor_sim_rpsftm <- function(nsim = 100L, n = 400L, shape = 1.5, scale = 553.
     .Call(`_trtswitch_recensor_sim_rpsftm`, nsim, n, shape, scale, gamma, tfmin, tfmax, psi, omega, pswitch, a, b, low_psi, hi_psi, treat_modifier, recensor_type, admin_recensor_only, autoswitch, alpha, ties, tol, boot, n_boot, seed)
 }
 
-rpsftmcpp <- function(df, id, stratum, time, event, treat, rx, censor_time, base_cov, psi_test, aft_dist, strata_main_effect_only, low_psi, hi_psi, n_eval_z, treat_modifier, recensor, admin_recensor_only, autoswitch, gridsearch, root_finding, alpha, ties, tol, boot, n_boot, seed) {
+rpsftmcpp <- function(df, id, stratum, time, event, treat, rx, censor_time, base_cov, psi_test, aft_dist, strata_main_effect_only, low_psi, hi_psi, n_eval_z, treat_modifier, recensor = TRUE, admin_recensor_only = TRUE, autoswitch = TRUE, gridsearch = TRUE, root_finding = "brent", alpha = 0.05, ties = "efron", tol = 1.0e-6, boot = FALSE, n_boot = 1000L, seed = 0L) {
     .Call(`_trtswitch_rpsftmcpp`, df, id, stratum, time, event, treat, rx, censor_time, base_cov, psi_test, aft_dist, strata_main_effect_only, low_psi, hi_psi, n_eval_z, treat_modifier, recensor, admin_recensor_only, autoswitch, gridsearch, root_finding, alpha, ties, tol, boot, n_boot, seed)
 }
 
@@ -411,7 +413,9 @@ lrtest <- function(data, stratum = "", treat = "treat", time = "time", time2 = "
 #' @param time The name of the time variable in the input data.
 #' @param event The name of the event variable in the input data.
 #' @param milestone The milestone time at which to calculate the
-#'   restricted mean survival time.
+#'   restricted mean survival time. It must not exceed the largest observed
+#'   time in at least one stratum; strata with shorter follow-up are omitted
+#'   with a warning.
 #' @param conflev The level of the two-sided confidence interval for
 #'   the survival probabilities. Defaults to 0.95.
 #' @param biascorrection Whether to apply bias correction for the

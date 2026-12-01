@@ -92,7 +92,7 @@ survival times. Defaults to \code{TRUE}.}
 
 \item{admin_recensor_only}{Whether to apply recensoring to administrative
 censoring times only. Defaults to \code{TRUE}. If \code{FALSE},
-recensoring will be applied to the actual censoring times for dropouts.}
+recensoring will also be applied to the actual censoring times for dropouts.}
 
 \item{swtrt_control_only}{Whether treatment switching occurred only in
 the control group. The default is \code{TRUE}.}
@@ -108,8 +108,10 @@ death or censoring. We can set \code{offset} equal to 0 (no offset),
 and 1 (default), 1/30.4375, or 1/365.25 if the time unit is day, month,
 or year, respectively.}
 
-\item{boot}{Whether to use bootstrap to obtain the confidence
-interval for hazard ratio. Defaults to \code{TRUE}.}
+\item{boot}{Whether to bootstrap confidence intervals for \eqn{\psi} and
+the hazard ratio. Defaults to \code{TRUE}. If \code{FALSE}, the interval
+for \eqn{\psi} is based on the AFT model, and the hazard ratio interval
+and p-value are based on the fitted outcome Cox model.}
 
 \item{n_boot}{The number of bootstrap samples.}
 
@@ -136,7 +138,10 @@ either "Cox model" or "bootstrap".
 \item \code{event_summary}: A data frame containing the count and percentage
 of deaths, disease progressions, and switches by treatment arm.
 \item \code{aft_missing_summary}: A data frame summarizing missing AFT-model
-covariates before complete-case filtering, by treatment arm.
+covariates before complete-case filtering, by treatment arm. It also
+reports records missing any displayed covariate and records included in
+the model; the \code{missing} column contains the inclusion count for the
+latter row.
 \item \code{data_aft}: A list of input data for the AFT model by treatment
 group. The variables include \code{id}, \code{stratum}, \code{"pps"},
 \code{"event"}, \code{"swtrt"}, \code{base2_cov}, \code{pd_time},
@@ -250,7 +255,7 @@ fit1 <- tsesimp(
                 "pathway.f", "ps", "ttc", "tran"),
   aft_dist = "weibull", alpha = 0.05,
   recensor = TRUE, swtrt_control_only = FALSE, offset = 1,
-  boot = FALSE)
+  boot = TRUE, nthreads = 1)
 
 fit1
 

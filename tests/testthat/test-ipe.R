@@ -1,6 +1,132 @@
 library(dplyr, warn.conflicts = FALSE)
 library(survival)
 
+testthat::test_that("ipe: treatment modifier applies only to control", {
+  data1 <- transform(
+    immdef, rx = ifelse(imm == 1, 0.75, 1 - xoyrs / progyrs))
+  modifier <- 0.5
+  configurations <- expand.grid(recensor = c(FALSE, TRUE),
+                                root_finding = c("brent", "bisection"),
+                                stringsAsFactors = FALSE)
+  reference_data <- function(data, psi, recensor, untreated) {
+    acceleration <- exp(psi * ifelse(data$imm == 0, modifier, 1))
+    if (untreated) {
+      counterfactual <- data$progyrs * (
+        1 - data$rx + data$rx * acceleration)
+    } else {
+      counterfactual <- data$progyrs * ifelse(
+        data$imm == 0, 1 - data$rx + data$rx * acceleration,
+        data$rx + (1 - data$rx) / acceleration)
+      acceleration <- ifelse(data$imm == 0, acceleration, 1 / acceleration)
+    }
+    censor <- if (recensor) data$censyrs * pmin(1, acceleration) else Inf
+    data.frame(t_star = pmin(counterfactual, censor),
+               d_star = ifelse(censor < counterfactual, 0, data$prog),
+               imm = data$imm)
+  }
+
+  for (index in seq_len(nrow(configurations))) {
+    recensor <- configurations$recensor[index]
+    root_finding <- configurations$root_finding[index]
+    fit <- ipe(
+      data1, id = "id", time = "progyrs", event = "prog", treat = "imm",
+      rx = "rx", censor_time = "censyrs", treat_modifier = modifier,
+      recensor = recensor, root_finding = root_finding, tol = 1e-8)
+
+    testthat::expect_false(fit$psimissing)
+    for (frame in c("Sstar", "data_aft", "data_outcome")) {
+      observed <- fit[[frame]]
+      original <- data1[match(observed$id, data1$id), ]
+      expected <- reference_data(original, fit$psi, recensor, frame == "Sstar")
+      testthat::expect_equal(observed$t_star, expected$t_star)
+      testthat::expect_equal(observed$d_star, expected$d_star)
+    }
+
+    objective <- function(psi) {
+      aft_data <- reference_data(data1, psi, recensor, FALSE)
+      reference <- survreg(Surv(t_star, d_star) ~ imm,
+                           data = aft_data, dist = "weibull")
+      -unname(coef(reference)["imm"]) - psi
+    }
+    # Recensoring can make the fixed-point objective discontinuous.
+    testthat::expect_gte(objective(fit$psi - 1e-5), 0)
+    testthat::expect_lte(objective(fit$psi + 1e-5), 0)
+
+    if (!recensor && root_finding == "brent") {
+      rpsftm_fit <- rpsftm(
+        data1, id = "id", time = "progyrs", event = "prog", treat = "imm",
+        rx = "rx", censor_time = "censyrs", treat_modifier = modifier,
+        recensor = FALSE, psi_test = "lifereg", gridsearch = FALSE,
+        n_eval_z = 21, tol = 1e-8)
+      testthat::expect_equal(fit$psi, rpsftm_fit$psi, tolerance = 1e-5)
+      positional_fit <- ipe(
+        data1, "id", "", "progyrs", "prog", "imm", "rx", "censyrs",
+        "", "weibull", TRUE, -2, 2, modifier, FALSE, tol = 1e-8)
+      testthat::expect_equal(positional_fit$psi, fit$psi)
+      testthat::expect_equal(positional_fit$data_outcome, fit$data_outcome)
+      cpp_fit <- ipecpp(
+        data1, "id", "", "progyrs", "prog", "imm", "rx", "censyrs",
+        "", "weibull", TRUE, -2, 2, modifier, FALSE, tol = 1e-8)
+      testthat::expect_equal(cpp_fit$psi, fit$psi)
+      testthat::expect_equal(cpp_fit$hr, fit$hr)
+    }
+  }
+
+  data_with_dropouts <- data1
+  dropouts <- data1$prog == 0 & data1$id %% 2 == 0
+  data_with_dropouts$censyrs[dropouts] <- data1$censyrs[dropouts] + 3
+  dropout_fit <- ipe(
+    data_with_dropouts, id = "id", time = "progyrs", event = "prog",
+    treat = "imm", rx = "rx", censor_time = "censyrs",
+    treat_modifier = modifier, recensor = TRUE, admin_recensor_only = FALSE)
+  testthat::expect_false(dropout_fit$psimissing)
+  for (frame in c("Sstar", "data_aft", "data_outcome")) {
+    observed <- dropout_fit[[frame]]
+    original <- data_with_dropouts[match(observed$id, data_with_dropouts$id), ]
+    administrative <- reference_data(
+      original, dropout_fit$psi, TRUE, frame == "Sstar")
+    original$censyrs <- ifelse(original$prog == 0,
+                               original$progyrs, original$censyrs)
+    expected <- reference_data(
+      original, dropout_fit$psi, TRUE, frame == "Sstar")
+    testthat::expect_true(any(abs(expected$t_star - administrative$t_star) > 1e-8))
+    testthat::expect_equal(observed$t_star, expected$t_star)
+    testthat::expect_equal(observed$d_star, expected$d_star)
+  }
+
+  description <- summary(dropout_fit)$reporting$information[2]
+  testthat::expect_match(description, "e^{k_i\\psi}", fixed = TRUE)
+  testthat::expect_match(
+    description, "modifier k_i is 0.5 for participants randomized to control",
+    fixed = TRUE)
+  testthat::expect_match(description, "time ratio in the active arm", fixed = TRUE)
+  testthat::expect_error(
+    ipe(data1, treat_modifier_control_only = TRUE), "unused argument")
+})
+
+testthat::test_that("ipe: control-only modifier is used in bootstrap fits", {
+  data1 <- transform(immdef, rx = ifelse(imm == 1, 0.75, 0))
+  fit <- function(modifier) {
+    ipe(
+      data1, id = "id", time = "progyrs", event = "prog", treat = "imm",
+      rx = "rx", censor_time = "censyrs", treat_modifier = modifier,
+      recensor = FALSE, low_psi = -4, hi_psi = 4, tol = 1e-8,
+      boot = TRUE, n_boot = 100, seed = 123, nthreads = 1)
+  }
+  modified <- fit(0.5)
+  unmodified <- fit(1)
+  testthat::expect_false(modified$psimissing)
+  testthat::expect_false(unmodified$psimissing)
+  testthat::expect_identical(modified$fail_boots, unmodified$fail_boots)
+  ok <- !as.logical(modified$fail_boots)
+  testthat::expect_gt(sum(ok), 1L)
+  testthat::expect_equal(modified$psi, unmodified$psi)
+  testthat::expect_equal(modified$psi_boots[ok], unmodified$psi_boots[ok])
+  testthat::expect_equal(modified$hr_boots[ok], unmodified$hr_boots[ok])
+  testthat::expect_equal(modified$psi_CI, unmodified$psi_CI)
+  testthat::expect_equal(modified$hr_CI, unmodified$hr_CI)
+})
+
 testthat::test_that("ipe: control to active switch", {
   data1 <- immdef %>% mutate(rx = 1-xoyrs/progyrs)
   
@@ -8,6 +134,14 @@ testthat::test_that("ipe: control to active switch", {
     data1, id = "id", time = "progyrs", event = "prog", treat = "imm", 
     rx = "rx", censor_time = "censyrs", aft_dist = "weibull",
     boot = FALSE)
+  testthat::expect_identical(fit1$pvalue_type, "ITT log-rank")
+  testthat::expect_identical(fit1$hr_CI_type, "ITT log-rank p-value")
+  testthat::expect_identical(fit1$psi_CI_type, "ITT log-rank p-value")
+  fit_output <- capture.output(print(fit1))
+  testthat::expect_true(any(grepl(
+    "P-value (ITT log-rank)", fit_output, fixed = TRUE)))
+  testthat::expect_true(any(grepl(
+    "Hazard ratio (HR; ITT log-rank p-value)", fit_output, fixed = TRUE)))
   
   # log-rank for ITT
   fit_lr <- survdiff(Surv(progyrs, prog) ~ imm, data = data1)
@@ -53,6 +187,24 @@ testthat::test_that("ipe: control to active switch", {
   testthat::expect_equal(nrow(plots$p_kmstar$data), nrow(fit1$kmstar))
   
   s <- summary(fit1)
+  testthat::expect_match(
+    s$reporting$information[3],
+    "Residual plots from plot(object) are helpful for model diagnostics",
+    fixed = TRUE)
+  testthat::expect_match(
+    tail(s$reporting$information, 1),
+    "Use adjusted data and parametric survival models for extrapolation.",
+    fixed = TRUE)
+  included <- s$model_missingness
+  included <- included[included$model == "Outcome" &
+                         included$predictor == "Included in model", ]
+  subjects <- unique(fit1$data_outcome[, c(fit1$settings$id, fit1$settings$treat)])
+  expected <- table(as.character(subjects[[fit1$settings$treat]]))
+  testthat::expect_equal(included$n,
+                         as.integer(expected[included[[fit1$settings$treat]]]))
+  testthat::expect_false(any(grepl(
+    "Model covariate missingness (subjects)",
+    capture.output(print(s)), fixed = TRUE)))
   testthat::expect_s3_class(s, "summary.ipe")
   testthat::expect_true(is.call(fit1$call))
   testthat::expect_identical(s$call, fit1$call)
@@ -131,6 +283,8 @@ testthat::test_that("ipe: control to active switch", {
     formatC(fit1$hr_CI[2], format = "f", digits = 3), ")"
   )
   testthat::expect_true(any(grepl(hr_ci, printed, fixed = TRUE)))
+  testthat::expect_true(any(grepl(
+    "CI type: ITT log-rank p-value", printed, fixed = TRUE)))
   testthat::expect_true(any(grepl("IPE reporting checklist", printed)))
   headings <- c("Analysis population", "IPE1:", "IPE3:",
                 "AFT model parameter estimates", "IPE4:",

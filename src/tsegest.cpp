@@ -106,7 +106,7 @@ ListCpp est_psi_tsegest(
   // Fit logistic regression
   ListCpp fl = logisregcpp(
     dl, "cross", covariates_lgs, "", "", "", 
-    "uid", "logit", init, 1, firth, flic, 0, alpha);
+    "uid", "logit", init, 0, 1, firth, flic, 0, alpha);
   
   DataFrameCpp sumstat = fl.get<DataFrameCpp>("sumstat");
   bool fail = sumstat.get<unsigned char>("fail")[0];
@@ -487,7 +487,8 @@ Rcpp::List tsegestcpp(const Rcpp::DataFrame& df,
       for (size_t i = 0; i < n; ++i) zn_col[i] = vb[i] ? 1.0 : 0.0;
     } else if (data.int_cols.count(zj)) {
       const std::vector<int>& vi = data.get<int>(zj);
-      for (size_t i = 0; i < n; ++i) zn_col[i] = static_cast<double>(vi[i]);
+      for (size_t i = 0; i < n; ++i)
+        zn_col[i] = vi[i] == INT_MIN ? NaN : static_cast<double>(vi[i]);
     } else if (data.numeric_cols.count(zj)) {
       const std::vector<double>& vd = data.get<double>(zj);
       std::memcpy(zn_col, vd.data(), n * sizeof(double));
@@ -610,7 +611,7 @@ Rcpp::List tsegestcpp(const Rcpp::DataFrame& df,
     } else if (data.int_cols.count(zj)) {
       const std::vector<int>& vi = data.get<int>(zj);
       for (size_t i = 0; i < n; ++i)
-        z_lgsn_col[i] = static_cast<double>(vi[i]);
+        z_lgsn_col[i] = vi[i] == INT_MIN ? NaN : static_cast<double>(vi[i]);
     } else if (data.numeric_cols.count(zj)) {
       const std::vector<double>& vd = data.get<double>(zj);
       std::memcpy(z_lgsn_col, vd.data(), n * sizeof(double));
@@ -649,14 +650,28 @@ Rcpp::List tsegestcpp(const Rcpp::DataFrame& df,
   if (n_boot < 100)
     throw std::invalid_argument("n_boot must be greater than or equal to 100");
 
-  // Summarize conf_cov missingness before complete-case filtering and interval
-  // splitting among post-progression records eligible for switch models.
+  // Summarize conf_cov missingness for records eligible for post-progression
+  // switch models, before complete-case filtering and splitting at switch time.
   std::vector<double> raw_os_time(idwi.size() + idwn.size() + idwc.size(),
                                   -std::numeric_limits<double>::infinity());
   for (size_t i = 0; i < n; ++i) {
     if (idn[i] != INT_MIN && !std::isnan(tstopn[i])) {
       raw_os_time[idn[i]] = std::max(raw_os_time[idn[i]], tstopn[i]);
     }
+  }
+  std::vector<double> retained_os_time(raw_os_time.size(),
+                                       -std::numeric_limits<double>::infinity());
+  std::vector<unsigned char> retained(n, 1);
+  for (size_t i = 0; i < n; ++i) {
+    if (idn[i] == INT_MIN || stratumn[i] == INT_MIN ||
+        std::isnan(tstartn[i]) || std::isnan(tstopn[i]) ||
+        eventn[i] == INT_MIN || treatn[i] == INT_MIN ||
+        std::isnan(censor_timen[i]) || pdn[i] == INT_MIN ||
+        swtrtn[i] == INT_MIN) retained[i] = 0;
+    for (size_t j = 0; j < p; ++j)
+      if (std::isnan(zn(i, j))) retained[i] = 0;
+    if (retained[i])
+      retained_os_time[idn[i]] = std::max(retained_os_time[idn[i]], tstopn[i]);
   }
   std::vector<int> missing_treated, missing_count, missing_total;
   std::vector<std::string> missing_predictor;
@@ -669,9 +684,9 @@ Rcpp::List tsegestcpp(const Rcpp::DataFrame& df,
           pdn[i] == 1 && swtrtn[i] != INT_MIN &&
           !std::isnan(tstartn[i]) && !std::isnan(tstopn[i]) &&
           !std::isnan(pd_timen[i]);
-        bool before_switch_or_end =
-          (swtrtn[i] == 1 && tstartn[i] < swtrt_timen[i]) ||
-          (swtrtn[i] == 0 && tstopn[i] < raw_os_time[idn[i]]);
+        bool before_switch_or_end = valid &&
+          ((swtrtn[i] == 1 && tstartn[i] < swtrt_timen[i]) ||
+           (swtrtn[i] == 0 && tstopn[i] < raw_os_time[idn[i]]));
         if (valid && treatn[i] == static_cast<int>(h) &&
             tstopn[i] >= pd_timen[i] && before_switch_or_end) {
           ++total;
@@ -683,6 +698,33 @@ Rcpp::List tsegestcpp(const Rcpp::DataFrame& df,
       missing_count.push_back(count);
       missing_total.push_back(total);
     }
+    int total = 0, any_missing = 0, included = 0;
+    for (size_t i = 0; i < n; ++i) {
+      bool valid = idn[i] != INT_MIN && treatn[i] == static_cast<int>(h) &&
+        pdn[i] == 1 && swtrtn[i] != INT_MIN &&
+        !std::isnan(tstartn[i]) && !std::isnan(tstopn[i]) &&
+        !std::isnan(pd_timen[i]);
+      if (!valid || tstopn[i] < pd_timen[i] ||
+          !((swtrtn[i] == 1 && tstartn[i] < swtrt_timen[i]) ||
+            (swtrtn[i] == 0 && tstopn[i] < raw_os_time[idn[i]]))) continue;
+      ++total;
+      bool missing = false;
+      for (size_t j = 0; j < p2; ++j)
+        missing = missing || std::isnan(z_lgsn(i, q + j));
+      if (missing) ++any_missing;
+      bool complete = retained[i] &&
+        (swtrtn[i] == 1 || tstopn[i] < retained_os_time[idn[i]]);
+      for (size_t j = 0; j < q + p2; ++j)
+        complete = complete && !std::isnan(z_lgsn(i, j));
+      if (complete) ++included;
+    }
+    for (const auto& entry : {std::make_pair("Any covariates missing", any_missing),
+                              std::make_pair("Included in model", included)}) {
+      missing_treated.push_back(static_cast<int>(h));
+      missing_predictor.push_back(entry.first);
+      missing_count.push_back(entry.second);
+      missing_total.push_back(total);
+    }
   }
   DataFrameCpp switch_missing_summary;
   switch_missing_summary.push_back(std::move(missing_treated), "treated");
@@ -691,21 +733,7 @@ Rcpp::List tsegestcpp(const Rcpp::DataFrame& df,
   switch_missing_summary.push_back(std::move(missing_total), "total");
   
   // exclude observations with missing values
-  std::vector<unsigned char> sub(n,1);
-  for (size_t i = 0; i < n; ++i) {
-    if (idn[i] == INT_MIN || stratumn[i] == INT_MIN ||
-        std::isnan(tstartn[i]) || std::isnan(tstopn[i]) ||
-        eventn[i] == INT_MIN || treatn[i] == INT_MIN ||
-        std::isnan(censor_timen[i]) || pdn[i] == INT_MIN ||
-        swtrtn[i] == INT_MIN) {
-      sub[i] = 0; continue;
-    }
-    for (size_t j = 0; j < p; ++j) {
-      if (std::isnan(zn(i,j))) { sub[i] = 0; break; }
-    }
-  }
-  
-  std::vector<size_t> keep = which(sub);
+  std::vector<size_t> keep = which(retained);
   if (keep.empty())
     throw std::invalid_argument("no observations without missing values");
   subset_in_place(idn, keep);

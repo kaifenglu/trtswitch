@@ -81,8 +81,9 @@
 #'   intervals. 
 #' @param ties The method for handling ties in the Cox model, either
 #'   "breslow" or "efron" (default).
-#' @param boot Whether to use bootstrap to obtain the confidence
-#'   interval for hazard ratio. Defaults to \code{FALSE}.
+#' @param boot Whether to bootstrap the confidence interval for the hazard
+#'   ratio. If \code{FALSE} (default), the interval uses the robust sandwich
+#'   variance from the fitted weighted outcome Cox model.
 #' @param n_boot The number of bootstrap samples.
 #' @param seed The seed to reproduce the bootstrap results.
 #' @param nthreads The number of threads to use in bootstrapping (0 means 
@@ -153,7 +154,10 @@
 #'
 #' * \code{switch_missing_summary}: A data frame summarizing missing
 #'   denominator and numerator switching-model covariates before complete-case
-#'   filtering, by treatment arm and switching model.
+#'   filtering, by treatment arm and switching model. It also reports records
+#'   missing any displayed covariate and records included in the model before
+#'   interval splitting; \code{missing} contains the inclusion count for the
+#'   latter row. Both models use denominator-based complete-case filtering.
 #'
 #' * \code{data_outcome}: The input data for the outcome Cox model 
 #'   including the inverse probability of censoring weights.

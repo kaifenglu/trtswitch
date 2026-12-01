@@ -8,6 +8,7 @@ src/*.so
 src/*.dll
 inst/doc
 notes/
+manuscript/
 docs/
 .vscode/
 trtswitch.Rproj

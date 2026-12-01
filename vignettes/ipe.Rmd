@@ -42,6 +42,8 @@ With an initial estimate of $\psi$ from the intention-to-treat (ITT) analysis us
   \Delta_{i,\psi}^* = \Delta_i I(U_{i,\psi} \leq D_{i,\psi}^*).
 \]
 
+These formulas use the default `treat_modifier = 1`. For a sensitivity analysis, `treat_modifier` multiplies $\psi$ in the control arm's counterfactual times and recensoring; the active arm uses the unmodified $\psi$, including with two-way switching.
+
 2. Fit an AFT model to the adjusted data set consisting of 
 
     - The observed survival times of the experimental group:  $\{(T_i,\Delta_i,Z_i): A_i = 1\}$

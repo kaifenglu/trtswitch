@@ -43,13 +43,20 @@
 #'   possible strata combinations will be considered in the AFT model.
 #' @param low_psi The lower limit of the causal parameter.
 #' @param hi_psi The upper limit of the causal parameter.
-#' @param treat_modifier The optional sensitivity parameter for the
-#'   constant treatment effect assumption.
+#' @param treat_modifier A positive scalar sensitivity parameter multiplying
+#'   \code{psi} for the randomized control arm only. Defaults to 1. The active
+#'   arm uses the unmodified \code{psi}, including with two-way switching.
+#'   For participants randomized to active treatment, the reported
+#'   \code{exp(-psi)} is the model-implied survival time ratio comparing
+#'   continuous active treatment with continuous control from randomization.
+#'   For participants randomized to control, the corresponding active-versus-control
+#'   time ratio is \code{exp(-treat_modifier * psi)} and applies to time
+#'   spent on active treatment after switching.
 #' @param recensor Whether to apply recensoring to counterfactual
 #'   survival times. Defaults to \code{TRUE}.
 #' @param admin_recensor_only Whether to apply recensoring to administrative
 #'   censoring times only. Defaults to \code{TRUE}. If \code{FALSE},
-#'   recensoring will be applied to the actual censoring times for dropouts.
+#'   recensoring will also be applied to the actual censoring times for dropouts.
 #' @param autoswitch Whether to exclude recensoring for treatment arms
 #'   with no switching. Defaults to \code{TRUE}.
 #' @param root_finding Character string specifying the univariate 
@@ -61,10 +68,9 @@
 #'   "breslow" or "efron" (default).
 #' @param tol The desired accuracy (convergence tolerance) for \code{psi} 
 #' for the root finding algorithm.
-#' @param boot Whether to use bootstrap to obtain the confidence
-#'   interval for hazard ratio. Defaults to \code{FALSE}, in which case,
-#'   the confidence interval will be constructed to match the log-rank
-#'   test p-value.
+#' @param boot Whether to bootstrap confidence intervals for \eqn{\psi} and
+#'   the hazard ratio. If \code{FALSE} (default), both intervals are
+#'   constructed to match the ITT log-rank test p-value.
 #' @param n_boot The number of bootstrap samples.
 #' @param seed The seed to reproduce the bootstrap results.
 #' @param nthreads The number of threads to use in bootstrapping (0 means 
@@ -77,7 +83,9 @@
 #' * Estimate the causal parameter \eqn{\psi} by iteratively fitting an 
 #'   AFT model to the observed survival times for the treatment arm and 
 #'   the counterfactual survival times for the control arm: 
-#'   \deqn{U_{i,\psi} = T_{C_i} + e^{\psi}T_{E_i}}
+#'   \deqn{U_{i,\psi} = T_{C_i} + e^{k_i\psi}T_{E_i}}
+#'   where \eqn{k_i} is \code{treat_modifier} for the control arm and 1
+#'   for the active arm.
 #'
 #' * Compute counterfactual survival times for control patients using 
 #'   the estimated \eqn{\psi}.
@@ -92,8 +100,8 @@
 #'   with \code{n_boot - 1} degrees of freedom.
 #'
 #' The causal parameter \eqn{\psi} is estimated by solving the fixed-point 
-#' equation \eqn{\psi_{new}(\psi) = \psi}, where \eqn{\psi_{new}} is the 
-#' treatment coefficient from the AFT model fitted at a given \eqn{\psi}. 
+#' equation \eqn{\psi_{new}(\psi) = \psi}. The updated value is the negative
+#' treatment coefficient from the AFT model fitted at a given \eqn{\psi}.
 #' Brent's method (or bisection) is applied to the bracketed interval 
 #' \eqn{[\psi_{lo}, \psi_{hi}]}, where \eqn{\psi_{new}(\psi) - \psi} is 
 #' positive at \eqn{\psi_{lo}} and negative at \eqn{\psi_{hi}}. When 
@@ -109,19 +117,19 @@
 #' * \code{psi_CI}: The confidence interval for \code{psi}.
 #' 
 #' * \code{psi_CI_type}: The type of confidence interval for \code{psi},
-#'   i.e., "log-rank p-value" or "bootstrap".
+#'   i.e., "ITT log-rank p-value" or "bootstrap".
 #'
 #' * \code{pvalue}: The two-sided p-value.
 #'
 #' * \code{pvalue_type}: The type of two-sided p-value for treatment effect, 
-#'   i.e., "log-rank" or "bootstrap".
+#'   i.e., "ITT log-rank" or "bootstrap".
 #'
 #' * \code{hr}: The estimated hazard ratio from the Cox model.
 #'
 #' * \code{hr_CI}: The confidence interval for hazard ratio.
 #'
 #' * \code{hr_CI_type}: The type of confidence interval for hazard ratio,
-#'   either "log-rank p-value" or "bootstrap".
+#'   either "ITT log-rank p-value" or "bootstrap".
 #'
 #' * \code{event_summary}: A data frame containing the count and percentage
 #'   of deaths and switches by treatment arm.
@@ -248,7 +256,7 @@ ipe <- function(data, id = "id", stratum = "", time = "time",
   if (!inherits(data, "data.frame")) {
     stop("Input 'data' must be a data frame");
   }
-  
+
   if (inherits(data, "data.table") || inherits(data, "tbl") || 
       inherits(data, "tbl_df")) {
     df <- as.data.frame(data)
@@ -292,8 +300,8 @@ ipe <- function(data, id = "id", stratum = "", time = "time",
     event = event, treat = treat, rx = rx, 
     censor_time = censor_time, base_cov = varnames, 
     aft_dist = aft_dist, strata_main_effect_only = strata_main_effect_only,
-    low_psi = low_psi, hi_psi = hi_psi, treat_modifier = treat_modifier, 
-    recensor = recensor, admin_recensor_only = admin_recensor_only, 
+    low_psi = low_psi, hi_psi = hi_psi, treat_modifier = treat_modifier,
+    recensor = recensor, admin_recensor_only = admin_recensor_only,
     autoswitch = autoswitch, root_finding = root_finding,
     alpha = alpha, ties = ties, tol = tol, 
     boot = boot, n_boot = n_boot, seed = seed)
@@ -342,7 +350,7 @@ ipe <- function(data, id = "id", stratum = "", time = "time",
     event = event, treat = treat, rx = rx, 
     censor_time = censor_time, base_cov = base_cov, 
     aft_dist = aft_dist, strata_main_effect_only = strata_main_effect_only,
-    low_psi = low_psi, hi_psi = hi_psi, treat_modifier = treat_modifier, 
+    low_psi = low_psi, hi_psi = hi_psi, treat_modifier = treat_modifier,
     recensor = recensor, admin_recensor_only = admin_recensor_only,
     autoswitch = autoswitch, root_finding = root_finding,
     alpha = alpha, ties = ties, tol = tol, 

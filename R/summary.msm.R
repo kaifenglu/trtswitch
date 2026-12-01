@@ -6,6 +6,26 @@
 #' @param object An object of class \code{msm}.
 #' @param ... Additional arguments passed to or from other methods.
 #'
+#' @details The \code{model_missingness} component reports distinct subjects
+#' by treatment arm and model, with columns \code{predictor}, \code{n},
+#' \code{total}, and \code{pct}. It includes each covariate (including
+#' stratification variables), \code{Any covariate missing}, and
+#' \code{Included in model}. Percentages use subjects with eligible input
+#' records as the denominator, before covariate complete-case filtering.
+#' Missingness means that at least one eligible record has a missing value;
+#' inclusion counts distinct IDs in the retained model input data. Other
+#' model requirements may also exclude subjects. With longitudinal data,
+#' subjects with both missing and retained complete records can appear in
+#' both counts. This component is not printed as part of the summary.
+#' MSM6 prints expanded predictor missingness and inclusion among eligible
+#' pre-filter observations, before interval splitting. Numerator and
+#' denominator models share denominator-based
+#' complete-case filtering, so the included count need not equal the total
+#' minus the count missing a numerator predictor. In \code{missing_predictors},
+#' \code{missing} and \code{missing_pct} hold the included count and
+#' percentage on that row. MSM8 prints the treatment variable first in the
+#' weight distribution, without the internal \code{treated} indicator.
+#'
 #' @return An object of class \code{summary.msm} containing the analysis
 #' population, reporting checklist, covariate summaries, switching-model
 #' parameter estimates, weight distribution, and outcome-model estimates.
@@ -299,7 +319,9 @@ summary.msm <- function(object, ...) {
                       "percentiles including no truncation.")
              } else {
                "and categorical-variable definitions."
-             })
+             },
+             " Use weighted survival outcome data and parametric survival ",
+             "models for extrapolation.")
     ),
     stringsAsFactors = FALSE
   )
@@ -307,6 +329,7 @@ summary.msm <- function(object, ...) {
   out <- list(
     call = object$call,
     population = population,
+    model_missingness = summarize_model_subjects(object),
     covariate_summary = covariate_summary,
     positivity_flags = positivity_flags,
     missing_predictors = missing_predictors,
@@ -383,7 +406,6 @@ print.summary.msm <- function(x, digits = max(3L, getOption("digits") - 3L),
   population[pct_columns] <- lapply(
     population[pct_columns], formatC, format = "f", digits = 1)
   print(population, row.names = FALSE, digits = digits, ...)
-  
   cat("\nMSM reporting checklist\n")
   for (index in seq_len(nrow(x$reporting))) {
     print_key_values(x$reporting$item[index], x$reporting$information[index])
@@ -398,18 +420,17 @@ print.summary.msm <- function(x, digits = max(3L, getOption("digits") - 3L),
       }
     } else if (index == 6L && !is.null(x$missing_predictors)) {
       cat("\nMissing switching-model predictors by model\n")
-      missing_predictors <- x$missing_predictors
-      missing_predictors$missing_pct <- formatC(
-        missing_predictors$missing_pct, format = "f", digits = 1
-      )
-      print(missing_predictors, row.names = FALSE, ...)
+      print_missing_observations(x$missing_predictors, ...)
     } else if (index == 7L && !is.null(x$switching_estimates)) {
       cat("\nSwitching model parameter estimates\n")
       switching_estimates <- format_parameter_estimates(x$switching_estimates)
       print(switching_estimates, row.names = FALSE, ...)
     } else if (index == 8L) {
       cat("\nWeight distribution\n")
-      print(x$weight_summary, row.names = FALSE, digits = digits, ...)
+      weights <- x$weight_summary
+      weights <- weights[, c(ncol(weights), seq.int(2L, ncol(weights) - 1L)),
+                         drop = FALSE]
+      print(weights, row.names = FALSE, digits = digits, ...)
     } else if (index == 9L) {
       cat("\nOutcome model parameter estimates\n")
       if (!is.null(x$outcome_estimates)) {

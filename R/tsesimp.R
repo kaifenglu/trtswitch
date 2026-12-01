@@ -59,7 +59,7 @@
 #'   survival times. Defaults to \code{TRUE}.
 #' @param admin_recensor_only Whether to apply recensoring to administrative
 #'   censoring times only. Defaults to \code{TRUE}. If \code{FALSE},
-#'   recensoring will be applied to the actual censoring times for dropouts.
+#'   recensoring will also be applied to the actual censoring times for dropouts.
 #' @param swtrt_control_only Whether treatment switching occurred only in
 #'   the control group. The default is \code{TRUE}.
 #' @param alpha The two-sided significance level to calculate confidence 
@@ -70,8 +70,10 @@
 #'   death or censoring. We can set \code{offset} equal to 0 (no offset), 
 #'   and 1 (default), 1/30.4375, or 1/365.25 if the time unit is day, month, 
 #'   or year, respectively.
-#' @param boot Whether to use bootstrap to obtain the confidence
-#'   interval for hazard ratio. Defaults to \code{TRUE}.
+#' @param boot Whether to bootstrap confidence intervals for \eqn{\psi} and
+#'   the hazard ratio. Defaults to \code{TRUE}. If \code{FALSE}, the interval
+#'   for \eqn{\psi} is based on the AFT model, and the hazard ratio interval
+#'   and p-value are based on the fitted outcome Cox model.
 #' @param n_boot The number of bootstrap samples.
 #' @param seed The seed to reproduce the bootstrap results.
 #' @param nthreads The number of threads to use in bootstrapping (0 means 
@@ -127,7 +129,10 @@
 #'   of deaths, disease progressions, and switches by treatment arm.
 #'   
 #' * \code{aft_missing_summary}: A data frame summarizing missing AFT-model
-#'   covariates before complete-case filtering, by treatment arm.
+#'   covariates before complete-case filtering, by treatment arm. It also
+#'   reports records missing any displayed covariate and records included in
+#'   the model; the \code{missing} column contains the inclusion count for the
+#'   latter row.
 #'   
 #' * \code{data_aft}: A list of input data for the AFT model by treatment 
 #'   group. The variables include \code{id}, \code{stratum}, \code{"pps"}, 
@@ -244,7 +249,7 @@
 #'                 "pathway.f", "ps", "ttc", "tran"),
 #'   aft_dist = "weibull", alpha = 0.05,
 #'   recensor = TRUE, swtrt_control_only = FALSE, offset = 1,
-#'   boot = FALSE)
+#'   boot = TRUE, nthreads = 1)
 #'
 #' fit1
 #'

@@ -43,7 +43,8 @@ testthat::test_that("logisregr: firth with flic", {
 
 
 testthat::test_that("logisregr: robust variance", {
-  options(contrasts = c("contr.SAS", "contr.poly"))
+  old_options <- options(contrasts = c("contr.SAS", "contr.poly"))
+  on.exit(options(old_options), add = TRUE)
 
   fit1 <- logisregr(six, event = "wheeze",
                     covariates = c("city", "age", "smoke"),
@@ -61,4 +62,41 @@ testthat::test_that("logisregr: robust variance", {
 
   testthat::expect_equal(round(fit1$parest$beta, 4), coef)
   testthat::expect_equal(round(fit1$parest$sebeta, 4), stderr)
+})
+
+
+testthat::test_that("logisregr: noint omits the intercept", {
+  fit <- logisregr(ingots, event = "NotReady", covariates = "Heat",
+                   freq = "Freq", noint = TRUE)
+  expected <- glm(NotReady ~ 0 + Heat, data = ingots, family = binomial(),
+                  weights = Freq)
+
+  testthat::expect_identical(fit$param, "Heat")
+  testthat::expect_equal(unname(fit$beta), unname(coef(expected)),
+                         tolerance = 1e-7)
+  testthat::expect_true(fit$sumstat$noint)
+  testthat::expect_true(fit$settings$noint)
+})
+
+
+testthat::test_that("logisregr: event accepts fractional values", {
+  data <- data.frame(event = c(0, 0.25, 0.75, 1), x = c(-1, 0, 1, 2))
+  fit <- logisregr(data, event = "event", covariates = "x")
+  expected <- suppressWarnings(glm(event ~ x, data = data, family = binomial()))
+
+  testthat::expect_equal(unname(fit$beta), unname(coef(expected)),
+                         tolerance = 1e-7)
+  testthat::expect_equal(fit$sumstat$nevents, sum(data$event))
+})
+
+
+testthat::test_that("logisregr: event errors outside the unit interval", {
+  for (value in c(-0.1, 1.1)) {
+    data <- data.frame(event = c(value, 0.5))
+
+    testthat::expect_error(
+      logisregr(data, event = "event"),
+      "event contains values outside \\[0, 1\\]"
+    )
+  }
 })

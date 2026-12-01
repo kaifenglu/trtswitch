@@ -43,8 +43,9 @@ ListCpp est_psi_ipe(
     const double alpha) {
   
   DataFrameCpp df = unswitched(
-    psi * treat_modifier, idb, timeb, eventb, treatb,
-    rxb, censor_timeb, recensor, autoswitch);
+    psi, idb, timeb, eventb, treatb,
+    rxb, censor_timeb, recensor, autoswitch,
+    treat_modifier);
   
   for (size_t j = 0; j < qp; ++j) {
     const std::string& zj = covariates_aft[j + 1];
@@ -62,7 +63,7 @@ ListCpp est_psi_ipe(
   
   DataFrameCpp parest = fit.get<DataFrameCpp>("parest");
   std::vector<double> beta = parest.get<double>("beta");
-  double psinew = -beta[1] / treat_modifier;
+  double psinew = -beta[1];
   
   ListCpp out;
   out.push_back(std::move(df), "data_aft");
@@ -87,16 +88,16 @@ Rcpp::List ipecpp(const Rcpp::DataFrame& df,
                   const double low_psi,
                   const double hi_psi,
                   const double treat_modifier,
-                  const bool recensor,
-                  const bool admin_recensor_only,
-                  const bool autoswitch,
-                  const std::string& root_finding,
-                  const double alpha,
-                  const std::string& ties,
-                  const double tol,
-                  const bool boot,
-                  const size_t n_boot,
-                  const int seed) {
+                  const bool recensor = true,
+                  const bool admin_recensor_only = true,
+                  const bool autoswitch = true,
+                  const std::string& root_finding = "brent",
+                  const double alpha = 0.05,
+                  const std::string& ties = "efron",
+                  const double tol = 1.0e-6,
+                  const bool boot = false,
+                  const size_t n_boot = 1000,
+                  const int seed = 0) {
   
   DataFrameCpp data = convertRDataFrameToCpp(df);
   
@@ -560,8 +561,9 @@ Rcpp::List ipecpp(const Rcpp::DataFrame& df,
                    if (k == -1) {
                      // construct the counterfactual survival times
                      Sstar = untreated(
-                       psihat * treat_modifier, idb, timeb, eventb, treatb,
-                       rxb, censor_timeb, recensor, autoswitch);
+                       psihat, idb, timeb, eventb, treatb,
+                       rxb, censor_timeb, recensor, autoswitch,
+                       treat_modifier);
                      Sstar.push_back(stratumb, "ustratum");
                      
                      for (size_t j = 0; j < p; ++j) {
@@ -596,8 +598,9 @@ Rcpp::List ipecpp(const Rcpp::DataFrame& df,
                    
                    // run Cox model to obtain the hazard ratio estimate
                    data_outcome = unswitched(
-                     psihat * treat_modifier, idb, timeb, eventb, treatb,
-                     rxb, censor_timeb, recensor, autoswitch);
+                     psihat, idb, timeb, eventb, treatb,
+                     rxb, censor_timeb, recensor, autoswitch,
+                     treat_modifier);
                    data_outcome.push_back(stratumb, "ustratum");
                    
                    for (size_t j = 0; j < p; ++j) {
@@ -668,7 +671,7 @@ Rcpp::List ipecpp(const Rcpp::DataFrame& df,
   double sepsi = logRankZ != 0 ? psihat / logRankZ : NaN;
   double psilower = psihat - zcrit * sepsi;
   double psiupper = psihat + zcrit * sepsi;
-  std::string psi_CI_type = "log-rank p-value";
+  std::string psi_CI_type = "ITT log-rank p-value";
   double hrhat = out.get<double>("hrhat");
   bool fail = out.get<bool>("fail");
   bool psimissing = out.get<bool>("psimissing");
@@ -857,7 +860,7 @@ Rcpp::List ipecpp(const Rcpp::DataFrame& df,
       double seloghr = logRankZ != 0 ? loghr / logRankZ : NaN;
       hrlower = std::exp(loghr - zcrit * seloghr);
       hrupper = std::exp(loghr + zcrit * seloghr);
-      hr_CI_type = "log-rank p-value";
+      hr_CI_type = "ITT log-rank p-value";
     } else { // bootstrap the entire process to construct CI for HR
       // sort data by treatment group, stratum and id
       std::vector<size_t> order = seqcpp(0, n-1);
@@ -1203,7 +1206,7 @@ Rcpp::List ipecpp(const Rcpp::DataFrame& df,
   }
 
   ListCpp result;
-  std::string pvalue_type = boot ? "bootstrap" : "log-rank";
+  std::string pvalue_type = boot ? "bootstrap" : "ITT log-rank";
   std::vector<double> psi_CI = {psilower, psiupper};
   std::vector<double> hr_CI = {hrlower, hrupper};
   result.push_back(psihat, "psi");

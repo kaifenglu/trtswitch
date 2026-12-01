@@ -1914,7 +1914,7 @@ DataFrameCpp rmestcpp(const DataFrameCpp& data,
   stratum0.reserve(n); size0.reserve(n);
   rmst0.reserve(n); stderr0.reserve(n); lower0.reserve(n); upper0.reserve(n);
 
-  bool noerr = true;
+  std::string pending_warning;
 
   // sort by stratum, time, and event with event in descending order
   std::vector<size_t> order = seqcpp(0, n-1);
@@ -1976,11 +1976,7 @@ DataFrameCpp rmestcpp(const DataFrameCpp& data,
         errmsg = errmsg + " " + stratumerr;
       }
 
-      if (noerr) {
-        thread_utils::push_thread_warning(
-          errmsg + "\nAdditional warning messages are suppressed.");
-        noerr = false;
-      }
+      if (pending_warning.empty()) pending_warning = errmsg;
 
       continue;
     }
@@ -2111,11 +2107,7 @@ DataFrameCpp rmestcpp(const DataFrameCpp& data,
           errmsg = errmsg + " " + stratumerr;
         }
 
-        if (noerr) {
-          thread_utils::push_thread_warning(
-            errmsg + "\nAdditional warning messages are suppressed.");
-          noerr = false;
-        }
+        if (pending_warning.empty()) pending_warning = errmsg;
 
         continue;
       } else {
@@ -2130,6 +2122,11 @@ DataFrameCpp rmestcpp(const DataFrameCpp& data,
     stderr0.push_back(se);
     lower0.push_back(u - z * se);
     upper0.push_back(u + z * se);
+  }
+
+  if (size0.empty()) {
+    throw std::invalid_argument(pending_warning.empty() ?
+      "no strata with an estimable restricted mean survival time" : pending_warning);
   }
 
   DataFrameCpp result;
@@ -2160,6 +2157,10 @@ DataFrameCpp rmestcpp(const DataFrameCpp& data,
     }
   }
 
+  if (!pending_warning.empty()) {
+    thread_utils::push_thread_warning(
+      pending_warning + "\nAdditional warning messages are suppressed.");
+  }
   return result;
 }
 
@@ -2180,7 +2181,9 @@ DataFrameCpp rmestcpp(const DataFrameCpp& data,
 //' @param time The name of the time variable in the input data.
 //' @param event The name of the event variable in the input data.
 //' @param milestone The milestone time at which to calculate the
-//'   restricted mean survival time.
+//'   restricted mean survival time. It must not exceed the largest observed
+//'   time in at least one stratum; strata with shorter follow-up are omitted
+//'   with a warning.
 //' @param conflev The level of the two-sided confidence interval for
 //'   the survival probabilities. Defaults to 0.95.
 //' @param biascorrection Whether to apply bias correction for the

@@ -70,7 +70,10 @@ testthat::test_that("tsesimp: weibull aft", {
                  tt_Lnum + rmh_alea.c + pathway.f, data = data2)
     
   hr1 <- as.numeric(exp(cbind(fit$coefficients, confint(fit)))["treated",])
-  testthat::expect_equal(hr1, c(fit1$hr, fit1$hr_CI))
+  testthat::expect_equal(c(fit1$hr, fit1$hr_CI), hr1)
+  testthat::expect_equal(fit1$pvalue, summary(fit)$coefficients["treated", "Pr(>|z|)"])
+  testthat::expect_identical(fit1$pvalue_type, "Cox model")
+  testthat::expect_identical(fit1$hr_CI_type, "Cox model")
 
   testthat::expect_length(fit1$data_switch, 2L)
   testthat::expect_length(fit1$km_switch, 2L)
@@ -101,6 +104,24 @@ testthat::test_that("tsesimp: weibull aft", {
   )
 
   summary_fit <- summary(fit1)
+  testthat::expect_match(
+    summary_fit$reporting$information[2],
+    "Residual plots from plot(object) are helpful for model diagnostics",
+    fixed = TRUE)
+  testthat::expect_match(
+    tail(summary_fit$reporting$information, 1),
+    "Use adjusted data and parametric survival models for extrapolation.",
+    fixed = TRUE)
+  included <- summary_fit$model_missingness
+  included <- included[included$model == "Outcome" &
+                         included$predictor == "Included in model", ]
+  subjects <- unique(fit1$data_outcome[, c(fit1$settings$id, fit1$settings$treat)])
+  expected <- table(as.character(subjects[[fit1$settings$treat]]))
+  testthat::expect_equal(included$n,
+                         as.integer(expected[included[[fit1$settings$treat]]]))
+  testthat::expect_false(any(grepl(
+    "Model covariate missingness (subjects)",
+    capture.output(print(summary_fit)), fixed = TRUE)))
   testthat::expect_s3_class(summary_fit, "summary.tsesimp")
   testthat::expect_identical(summary_fit$call, fit1$call)
   testthat::expect_equal(
@@ -117,6 +138,13 @@ testthat::test_that("tsesimp: weibull aft", {
     c("bras.f", "predictor", "missing", "total", "missing_pct")
   )
   testthat::expect_identical(summary_fit$reporting$item, paste0("TSEs", 1:9))
+  testthat::expect_match(
+    summary_fit$reporting$information[5],
+    "AFT-model base2_cov missingness among post-progression candidates is summarized below",
+    fixed = TRUE)
+  testthat::expect_match(
+    summary_fit$reporting$information[5], "complete-case analysis was used",
+    fixed = TRUE)
   testthat::expect_identical(
     names(summary_fit$aft_estimates),
     c("bras.f", "param", "coef", "exp(coef)", "se(coef)", "z", "p")
@@ -169,17 +197,23 @@ testthat::test_that("tsesimp: weibull aft", {
   testthat::expect_true(any(grepl(hr_ci, printed, fixed = TRUE)))
   testthat::expect_true(any(grepl("TSEsimp reporting checklist", printed)))
   testthat::expect_true(any(grepl(
-    "Missing AFT-model predictors before complete-case filtering", printed,
+    "AFT-model predictor missingness and inclusion (observations)", printed,
     fixed = TRUE
   )))
   headings <- c("Analysis population", "TSEs1:", "TSEs2:",
-                "AFT model parameter estimates", "TSEs6:",
+                "AFT model parameter estimates",
+                "TSEs5:", "TSEs6:",
                 "Causal parameter estimates (", "TSEs7:",
                 "Outcome model parameter estimates")
   heading_positions <- vapply(headings, function(heading) {
     match(TRUE, grepl(heading, printed, fixed = TRUE))
   }, integer(1))
   testthat::expect_true(all(diff(heading_positions) > 0L))
+  tse5 <- match(TRUE, grepl("TSEs5:", printed, fixed = TRUE))
+  tse6 <- match(TRUE, grepl("TSEs6:", printed, fixed = TRUE))
+  tse5_output <- printed[(tse5 + 1L):(tse6 - 1L)]
+  testthat::expect_true(any(grepl("predictor", tse5_output, fixed = TRUE)))
+  testthat::expect_true(any(grepl("Observations, n (%)", tse5_output, fixed = TRUE)))
   testthat::expect_true(
     match(TRUE, grepl("Adjusted hazard ratio", printed, fixed = TRUE)) >
       match(TRUE, grepl("TSEs7:", printed, fixed = TRUE))
@@ -251,5 +285,7 @@ testthat::test_that("tsesimp: boot", {
     boot = TRUE, n_boot = 1000, seed = 0)
   
   hr2 <- c(0.9125816, 0.5540115, 1.5032271)
+  testthat::expect_identical(fit2$pvalue_type, "bootstrap")
+  testthat::expect_identical(fit2$hr_CI_type, "bootstrap")
   testthat::expect_equal(hr2, round(c(fit2$hr, fit2$hr_CI), 7))
 })

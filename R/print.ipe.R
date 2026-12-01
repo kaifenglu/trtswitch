@@ -54,7 +54,7 @@ print.ipe <- function(x, ...) {
   colnames(df2) <- c("Estimate", paste("Lower", level), paste("Upper", level))
   
   rownames(df2) <- c("Causal parameter psi", "Causal survival time ratio", 
-                     "Hazard ratio (HR)", 
+                     paste0("Hazard ratio (HR; ", x$hr_CI_type, ")"),
                      paste0("P-value", " (", x$pvalue_type, ")"))
   
   print(df2, ..., na.print = "" , quote = FALSE )

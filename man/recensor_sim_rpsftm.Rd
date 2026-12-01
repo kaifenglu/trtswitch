@@ -69,8 +69,10 @@ parameter \eqn{\psi}.}
 \item{hi_psi}{Upper bound for the search interval of the causal
 parameter \eqn{\psi}.}
 
-\item{treat_modifier}{Sensitivity parameter modifying the constant
-treatment effect assumption.}
+\item{treat_modifier}{Positive finite sensitivity parameter multiplying
+\eqn{\psi} for the control arm only. The active arm uses the
+unmodified \eqn{\psi}. It scales control-arm counterfactual times
+and applicable recensoring times.}
 
 \item{recensor_type}{Type of recensoring to apply:
 \itemize{

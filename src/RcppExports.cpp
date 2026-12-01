@@ -82,8 +82,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // logisregRcpp
-Rcpp::List logisregRcpp(const Rcpp::DataFrame& data, const std::string& event, const std::vector<std::string>& covariates, const std::string& freq, const std::string& weight, const std::string& offset, const std::string& id, const std::string& link, const std::vector<double>& init, const bool robust, const bool firth, const bool flic, const bool plci, const double alpha, const int maxiter, const double eps);
-RcppExport SEXP _trtswitch_logisregRcpp(SEXP dataSEXP, SEXP eventSEXP, SEXP covariatesSEXP, SEXP freqSEXP, SEXP weightSEXP, SEXP offsetSEXP, SEXP idSEXP, SEXP linkSEXP, SEXP initSEXP, SEXP robustSEXP, SEXP firthSEXP, SEXP flicSEXP, SEXP plciSEXP, SEXP alphaSEXP, SEXP maxiterSEXP, SEXP epsSEXP) {
+Rcpp::List logisregRcpp(const Rcpp::DataFrame& data, const std::string& event, const std::vector<std::string>& covariates, const std::string& freq, const std::string& weight, const std::string& offset, const std::string& id, const std::string& link, const std::vector<double>& init, const bool noint, const bool robust, const bool firth, const bool flic, const bool plci, const double alpha, const int maxiter, const double eps);
+RcppExport SEXP _trtswitch_logisregRcpp(SEXP dataSEXP, SEXP eventSEXP, SEXP covariatesSEXP, SEXP freqSEXP, SEXP weightSEXP, SEXP offsetSEXP, SEXP idSEXP, SEXP linkSEXP, SEXP initSEXP, SEXP nointSEXP, SEXP robustSEXP, SEXP firthSEXP, SEXP flicSEXP, SEXP plciSEXP, SEXP alphaSEXP, SEXP maxiterSEXP, SEXP epsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -96,6 +96,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const std::string& >::type id(idSEXP);
     Rcpp::traits::input_parameter< const std::string& >::type link(linkSEXP);
     Rcpp::traits::input_parameter< const std::vector<double>& >::type init(initSEXP);
+    Rcpp::traits::input_parameter< const bool >::type noint(nointSEXP);
     Rcpp::traits::input_parameter< const bool >::type robust(robustSEXP);
     Rcpp::traits::input_parameter< const bool >::type firth(firthSEXP);
     Rcpp::traits::input_parameter< const bool >::type flic(flicSEXP);
@@ -103,7 +104,7 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const double >::type alpha(alphaSEXP);
     Rcpp::traits::input_parameter< const int >::type maxiter(maxiterSEXP);
     Rcpp::traits::input_parameter< const double >::type eps(epsSEXP);
-    rcpp_result_gen = Rcpp::wrap(logisregRcpp(data, event, covariates, freq, weight, offset, id, link, init, robust, firth, flic, plci, alpha, maxiter, eps));
+    rcpp_result_gen = Rcpp::wrap(logisregRcpp(data, event, covariates, freq, weight, offset, id, link, init, noint, robust, firth, flic, plci, alpha, maxiter, eps));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -676,7 +677,7 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_trtswitch_ipcwcpp", (DL_FUNC) &_trtswitch_ipcwcpp, 26},
     {"_trtswitch_ipecpp", (DL_FUNC) &_trtswitch_ipecpp, 24},
-    {"_trtswitch_logisregRcpp", (DL_FUNC) &_trtswitch_logisregRcpp, 16},
+    {"_trtswitch_logisregRcpp", (DL_FUNC) &_trtswitch_logisregRcpp, 17},
     {"_trtswitch_msmcpp", (DL_FUNC) &_trtswitch_msmcpp, 26},
     {"_trtswitch_recensor_sim_rpsftm", (DL_FUNC) &_trtswitch_recensor_sim_rpsftm, 24},
     {"_trtswitch_rpsftmcpp", (DL_FUNC) &_trtswitch_rpsftmcpp, 27},

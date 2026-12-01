@@ -1027,16 +1027,22 @@ DataFrameCpp untreated(double psi,
                        const std::vector<double>& rx,
                        const std::vector<double>& censor_time,
                        bool recensor,
-                       bool autoswitch) {
+                       bool autoswitch,
+                       const double treat_modifier) {
   size_t n = id.size();
-  double a = std::exp(psi);
+  double a0 = std::exp(psi * treat_modifier);
+  double a1 = std::exp(psi);
   std::vector<double> u_star(n), t_star(n);
   std::vector<int> d_star = event;
-  for (size_t i = 0; i < n; ++i) { 
-    u_star[i] = time[i] * ((1.0 - rx[i]) + rx[i] * a); t_star[i] = u_star[i]; }
+  for (size_t i = 0; i < n; ++i) {
+    double acceleration = treat[i] == 0 ? a0 : a1;
+    u_star[i] = time[i] * ((1.0 - rx[i]) + rx[i] * acceleration);
+    t_star[i] = u_star[i];
+  }
   if (recensor) {
     std::vector<double> c_star = censor_time;
-    for (size_t i = 0; i < n; ++i) c_star[i] *= std::min(1.0, a);
+    for (size_t i = 0; i < n; ++i)
+      c_star[i] *= std::min(1.0, treat[i] == 0 ? a0 : a1);
     if (autoswitch) {
       bool all_rx1 = true, all_rx0 = true;
       for (size_t i = 0; i < n; ++i) {
@@ -1070,9 +1076,10 @@ DataFrameCpp unswitched(double psi,
                         const std::vector<double>& rx,
                         const std::vector<double>& censor_time,
                         bool recensor,
-                        bool autoswitch) {
+                        bool autoswitch,
+                        const double treat_modifier) {
   size_t n = id.size();
-  double a0 = std::exp(psi);
+  double a0 = std::exp(psi * treat_modifier);
   double a1 = std::exp(-psi);
   std::vector<double> u_star(n), t_star(n);
   std::vector<int> d_star = event;

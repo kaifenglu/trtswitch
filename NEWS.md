@@ -1,3 +1,22 @@
+# trtswitch 0.2.9
+
+* clarified bootstrap and non-bootstrap confidence-interval behavior in the `boot` documentation for all six switching methods
+* added the `noint` parameter to `logisregcpp`, `logisregRcpp`, and `logisregr` to support logistic regression models without an intercept
+* allowed fractional `event` values from 0 to 1, inclusive, with an error for values outside this interval for logistic regression
+* corrected the bootstrap log-HR validation in `recensor_sim_rpsftm.cpp` to use a `double` lambda parameter
+* changed the implementation of `treat_modifier` in `rpsftm` and `ipe` to apply only to the control arm
+* updated `recensor_sim_rpsftm` so `treat_modifier` scales the treatment effect for the control arm only, consistently with `rpsftm` and `ipe`
+* renamed the non-bootstrap `rpsftm` p-value type from `log-rank` to `ITT log-rank`
+* renamed the non-bootstrap `rpsftm` hazard-ratio confidence-interval type from `log-rank p-value` to `ITT log-rank p-value`
+* renamed the non-bootstrap `ipe` p-value and hazard-ratio confidence-interval labels to `ITT log-rank` and `ITT log-rank p-value`, respectively
+* standardized `tsegest` p-value output as `pvalue` and `pvalue_type`, consistent with `rpsftm` and `ipe`
+* expanded TSD checklist guidance in all six treatment-switching summaries to recommend parametric survival models for extrapolation using adjusted data, or weighted survival outcome data for IPCW and MSM
+* added guidance to the IPE and TSEsimp TSD checklists on using residual plots from `plot(object)` for AFT model diagnostics and assessing model adequacy
+* ordered model covariate missingness summaries to show the control group before the treatment group for each model
+* expanded TSEs5, TSEg6, IPCW6, and MSM6 with observation-level counts for each missing predictor, any missing covariate, and actual model inclusion; clarified that `tsegest` splitting is at switching time
+* corrected handling of missing integer covariates in the two-stage and weighting model inputs
+* report an informative `rmest` error when no stratum is estimable, preventing warnings from leaking into subsequent analyses
+
 # trtswitch 0.2.8
 * added summary methods for rpsftm, ipe, tsesimp, tsegest, ipcw, and msm with analysis populations, ordered TSD 24 reporting checklists, model parameter estimates, treatment effect estimates, weight summaries where applicable, and bootstrap summaries
 * added matched function calls to rpsftm, ipe, tsesimp, tsegest, ipcw, and msm output; MSM summaries distinguish exclusion of post-switching data from switching models and inclusion of post-switching data in the weighted outcome model

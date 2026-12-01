@@ -52,13 +52,20 @@
 #' @param hi_psi The upper limit of the causal parameter.
 #' @param n_eval_z The number of points between \code{low_psi} and 
 #'   \code{hi_psi} (inclusive) at which to evaluate the Z-statistics.
-#' @param treat_modifier The optional sensitivity parameter for the
-#'   constant treatment effect assumption.
+#' @param treat_modifier A positive scalar sensitivity parameter multiplying
+#'   \code{psi} for the randomized control arm only. Defaults to 1. The active
+#'   arm uses the unmodified \code{psi}, including with two-way switching.
+#'   For participants randomized to active treatment, the reported
+#'   \code{exp(-psi)} is the model-implied survival time ratio comparing
+#'   continuous active treatment with continuous control from randomization.
+#'   For participants randomized to control, the corresponding active-versus-control
+#'   time ratio is \code{exp(-treat_modifier * psi)} and applies to time
+#'   spent on active treatment after switching.
 #' @param recensor Whether to apply recensoring to counterfactual
 #'   survival times. Defaults to \code{TRUE}.
 #' @param admin_recensor_only Whether to apply recensoring to administrative
 #'   censoring times only. Defaults to \code{TRUE}. If \code{FALSE},
-#'   recensoring will be applied to the actual censoring times for dropouts.
+#'   recensoring will also be applied to the actual censoring times for dropouts.
 #' @param autoswitch Whether to exclude recensoring for treatment arms
 #'   with no switching. Defaults to \code{TRUE}.
 #' @param gridsearch Whether to use grid search to estimate the causal
@@ -73,10 +80,10 @@
 #'   "breslow" or "efron" (default).
 #' @param tol The desired accuracy (convergence tolerance) for \code{psi} 
 #'   for the root finding algorithm.
-#' @param boot Whether to use bootstrap to obtain the confidence
-#'   interval for hazard ratio. Defaults to \code{FALSE}, in which case,
-#'   the confidence interval will be constructed to match the log-rank
-#'   test p-value.
+#' @param boot Whether to bootstrap confidence intervals for \eqn{\psi} and
+#'   the hazard ratio. If \code{FALSE} (default), the limits for \eqn{\psi}
+#'   are obtained by grid search or root finding, and the hazard ratio
+#'   interval is constructed to match the ITT log-rank test p-value.
 #' @param n_boot The number of bootstrap samples.
 #' @param seed The seed to reproduce the bootstrap results.
 #' @param nthreads The number of threads to use in bootstrapping (0 means 
@@ -90,7 +97,9 @@
 #'   the log-rank test (default), Cox model, or parametric survival/AFT 
 #'   model, using counterfactual \emph{untreated} survival times for 
 #'   both arms: 
-#'   \deqn{U_{i,\psi} = T_{C_i} + e^{\psi}T_{E_i}}
+#'   \deqn{U_{i,\psi} = T_{C_i} + e^{k_i\psi}T_{E_i}}
+#'   where \eqn{k_i} is \code{treat_modifier} for the control arm and 1
+#'   for the active arm.
 #'
 #' * Compute counterfactual survival times for control patients using 
 #'   the estimated \eqn{\psi}.
@@ -142,14 +151,14 @@
 #' * \code{pvalue}: The two-sided p-value.
 #'
 #' * \code{pvalue_type}: The type of two-sided p-value for treatment effect, 
-#'   i.e., "log-rank" or "bootstrap".
+#'   i.e., "ITT log-rank" or "bootstrap".
 #'
 #' * \code{hr}: The estimated hazard ratio from the Cox model.
 #'
 #' * \code{hr_CI}: The confidence interval for hazard ratio.
 #'
 #' * \code{hr_CI_type}: The type of confidence interval for hazard ratio,
-#'   either "log-rank p-value" or "bootstrap".
+#'   either "ITT log-rank p-value" or "bootstrap".
 #'   
 #' * \code{event_summary}: A data frame containing the count and percentage
 #'   of deaths and switches by treatment arm.
@@ -262,7 +271,7 @@ rpsftm <- function(data, id = "id", stratum = "", time = "time",
                    psi_test = "logrank", aft_dist = "weibull", 
                    strata_main_effect_only = TRUE, 
                    low_psi = -2, hi_psi = 2, n_eval_z = 101, 
-                   treat_modifier = 1, recensor = TRUE, 
+                   treat_modifier = 1, recensor = TRUE,
                    admin_recensor_only = TRUE, autoswitch = TRUE, 
                    gridsearch = TRUE, root_finding = "brent",
                    alpha = 0.05, ties = "efron", tol = 1.0e-6,
@@ -319,7 +328,7 @@ rpsftm <- function(data, id = "id", stratum = "", time = "time",
     psi_test = psi_test, aft_dist = aft_dist,
     strata_main_effect_only = strata_main_effect_only, 
     low_psi = low_psi, hi_psi = hi_psi, n_eval_z = n_eval_z, 
-    treat_modifier = treat_modifier, recensor = recensor, 
+    treat_modifier = treat_modifier, recensor = recensor,
     admin_recensor_only = admin_recensor_only, autoswitch = autoswitch, 
     gridsearch = gridsearch, root_finding = root_finding,
     alpha = alpha, ties = ties, tol = tol, 

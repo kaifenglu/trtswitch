@@ -14,6 +14,7 @@ logisregr(
   id = "",
   link = "logit",
   init = NA_real_,
+  noint = FALSE,
   robust = FALSE,
   firth = FALSE,
   flic = FALSE,
@@ -26,7 +27,7 @@ logisregr(
 \arguments{
 \item{data}{The input data frame that contains the following variables:
 \itemize{
-\item \code{event}: The event indicator, 1=event, 0=no event.
+\item \code{event}: The event value, which may range from 0 to 1, inclusive.
 \item \code{covariates}: The values of baseline covariates.
 \item \code{freq}: The frequency for each observation.
 \item \code{weight}: The weight for each observation.
@@ -35,7 +36,8 @@ logisregr(
 in computing the robust sandwich variance.
 }}
 
-\item{event}{The name of the event variable in the input data.}
+\item{event}{The name of the event variable in the input data. Values less
+than 0 or greater than 1 produce an error.}
 
 \item{covariates}{The vector of names of baseline covariates
 in the input data.}
@@ -56,6 +58,9 @@ linear predictors. Options include "logit" (default), "probit", and
 
 \item{init}{A vector of initial values for the model parameters.
 By default, initial values are derived from an intercept-only model.}
+
+\item{noint}{Whether to omit the intercept from the model. The default is
+\code{FALSE}.}
 
 \item{robust}{Whether a robust sandwich variance estimate should be
 computed. In the presence of the id variable, the score residuals
@@ -87,13 +92,13 @@ with the following variables:
 \item \code{loglik0}: The (penalized) log-likelihood under null.
 \item \code{loglik1}: The maximum (penalized) log-likelihood.
 \item \code{niter}: The number of Newton-Raphson iterations.
-\item \code{p}: The number of parameters, including the intercept,
-and regression coefficients associated with the covariates.
+\item \code{p}: The number of model parameters.
 \item \code{link}: The link function.
 \item \code{robust}: Whether a robust sandwich variance estimate should
 be computed.
 \item \code{firth}: Whether the firth's penalized likelihood is used.
 \item \code{flic}: Whether to apply intercept correction.
+\item \code{noint}: Whether the intercept is omitted from the model.
 \item \code{fail}: Whether the model fails to converge.
 \item \code{loglik0_unpenalized}: The unpenalized log-likelihood under null.
 \item \code{loglik1_unpenalized}: The maximum unpenalized log-likelihood.

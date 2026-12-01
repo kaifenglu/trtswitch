@@ -124,8 +124,9 @@ intervals.}
 \item{ties}{The method for handling ties in the Cox model, either
 "breslow" or "efron" (default).}
 
-\item{boot}{Whether to use bootstrap to obtain the confidence
-interval for hazard ratio. Defaults to \code{FALSE}.}
+\item{boot}{Whether to bootstrap the confidence interval for the hazard
+ratio. If \code{FALSE} (default), the interval uses the robust sandwich
+variance from the fitted weighted outcome Cox model.}
 
 \item{n_boot}{The number of bootstrap samples.}
 
@@ -158,7 +159,10 @@ intercepts.
 denominator and numerator by treatment group.
 \item \code{switch_missing_summary}: A data frame summarizing missing
 denominator and numerator switching-model covariates before complete-case
-filtering, by treatment arm and switching model.
+filtering, by treatment arm and switching model. It also reports records
+missing any displayed covariate and records included in the model before
+interval splitting; \code{missing} contains the inclusion count for the
+latter row. Both models use denominator-based complete-case filtering.
 \item \code{data_outcome}: The input data for the outcome Cox model
 including the inverse probability of censoring weights.
 The variables include \code{id}, \code{stratum}, \code{"tstart"},
