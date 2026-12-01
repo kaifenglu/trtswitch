@@ -133,8 +133,15 @@ rpsftm(
 
 - treat_modifier:
 
-  The optional sensitivity parameter for the constant treatment effect
-  assumption.
+  A positive scalar sensitivity parameter multiplying `psi` for the
+  randomized control arm only. Defaults to 1. The active arm uses the
+  unmodified `psi`, including with two-way switching. For participants
+  randomized to active treatment, the reported `exp(-psi)` is the
+  model-implied survival time ratio comparing continuous active
+  treatment with continuous control from randomization. For participants
+  randomized to control, the corresponding active-versus-control time
+  ratio is `exp(-treat_modifier * psi)` and applies to time spent on
+  active treatment after switching.
 
 - recensor:
 
@@ -144,8 +151,8 @@ rpsftm(
 - admin_recensor_only:
 
   Whether to apply recensoring to administrative censoring times only.
-  Defaults to `TRUE`. If `FALSE`, recensoring will be applied to the
-  actual censoring times for dropouts.
+  Defaults to `TRUE`. If `FALSE`, recensoring will also be applied to
+  the actual censoring times for dropouts.
 
 - autoswitch:
 
@@ -179,9 +186,10 @@ rpsftm(
 
 - boot:
 
-  Whether to use bootstrap to obtain the confidence interval for hazard
-  ratio. Defaults to `FALSE`, in which case, the confidence interval
-  will be constructed to match the log-rank test p-value.
+  Whether to bootstrap confidence intervals for \\\psi\\ and the hazard
+  ratio. If `FALSE` (default), the limits for \\\psi\\ are obtained by
+  grid search or root finding, and the hazard ratio interval is
+  constructed to match the ITT log-rank test p-value.
 
 - n_boot:
 
@@ -215,14 +223,14 @@ A list with the following components:
 - `pvalue`: The two-sided p-value.
 
 - `pvalue_type`: The type of two-sided p-value for treatment effect,
-  i.e., "log-rank" or "bootstrap".
+  i.e., "ITT log-rank" or "bootstrap".
 
 - `hr`: The estimated hazard ratio from the Cox model.
 
 - `hr_CI`: The confidence interval for hazard ratio.
 
 - `hr_CI_type`: The type of confidence interval for hazard ratio, either
-  "log-rank p-value" or "bootstrap".
+  "ITT log-rank p-value" or "bootstrap".
 
 - `event_summary`: A data frame containing the count and percentage of
   deaths and switches by treatment arm.
@@ -279,7 +287,8 @@ follows:
 - Estimate the causal parameter \\\psi\\ using g-estimation based on the
   log-rank test (default), Cox model, or parametric survival/AFT model,
   using counterfactual *untreated* survival times for both arms:
-  \$\$U\_{i,\psi} = T\_{C_i} + e^{\psi}T\_{E_i}\$\$
+  \$\$U\_{i,\psi} = T\_{C_i} + e^{k_i\psi}T\_{E_i}\$\$ where \\k_i\\ is
+  `treat_modifier` for the control arm and 1 for the active arm.
 
 - Compute counterfactual survival times for control patients using the
   estimated \\\psi\\.
@@ -359,11 +368,11 @@ fit1
 #> Control     0
 #> Treatment   1
 #> 
-#>                            Estimate Lower 95% Upper 95%
-#> Causal parameter psi       -0.187   -0.347    0.004    
-#> Causal survival time ratio 1.206    0.996     1.415    
-#> Hazard ratio (HR)          0.759    0.572     1.007    
-#> P-value (log-rank)         0.0556                      
+#>                                         Estimate Lower 95% Upper 95%
+#> Causal parameter psi                    -0.187   -0.347    0.004    
+#> Causal survival time ratio              1.206    0.996     1.415    
+#> Hazard ratio (HR; ITT log-rank p-value) 0.759    0.572     1.007    
+#> P-value (ITT log-rank)                  0.0556                      
 
 # Example 2: two-way treatment switching (illustration only)
 
@@ -400,9 +409,9 @@ fit2
 #> Control       CT
 #> Treatment    MTA
 #> 
-#>                            Estimate Lower 95% Upper 95%
-#> Causal parameter psi       1.013    -0.338    2.095    
-#> Causal survival time ratio 0.363    0.123     1.401    
-#> Hazard ratio (HR)          2.820    0.609     13.062   
-#> P-value (log-rank)         0.1851                      
+#>                                         Estimate Lower 95% Upper 95%
+#> Causal parameter psi                    1.013    -0.338    2.095    
+#> Causal survival time ratio              0.363    0.123     1.401    
+#> Hazard ratio (HR; ITT log-rank p-value) 2.820    0.609     13.062   
+#> P-value (ITT log-rank)                  0.1851                      
 ```

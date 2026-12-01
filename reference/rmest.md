@@ -43,7 +43,8 @@ rmest(
 - milestone:
 
   The milestone time at which to calculate the restricted mean survival
-  time.
+  time. It must not exceed the largest observed time in at least one
+  stratum; strata with shorter follow-up are omitted with a warning.
 
 - conflev:
 

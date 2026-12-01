@@ -16,6 +16,7 @@ logisregr(
   id = "",
   link = "logit",
   init = NA_real_,
+  noint = FALSE,
   robust = FALSE,
   firth = FALSE,
   flic = FALSE,
@@ -32,7 +33,7 @@ logisregr(
 
   The input data frame that contains the following variables:
 
-  - `event`: The event indicator, 1=event, 0=no event.
+  - `event`: The event value, which may range from 0 to 1, inclusive.
 
   - `covariates`: The values of baseline covariates.
 
@@ -47,7 +48,8 @@ logisregr(
 
 - event:
 
-  The name of the event variable in the input data.
+  The name of the event variable in the input data. Values less than 0
+  or greater than 1 produce an error.
 
 - covariates:
 
@@ -81,6 +83,10 @@ logisregr(
 
   A vector of initial values for the model parameters. By default,
   initial values are derived from an intercept-only model.
+
+- noint:
+
+  Whether to omit the intercept from the model. The default is `FALSE`.
 
 - robust:
 
@@ -131,8 +137,7 @@ A list with the following components:
 
   - `niter`: The number of Newton-Raphson iterations.
 
-  - `p`: The number of parameters, including the intercept, and
-    regression coefficients associated with the covariates.
+  - `p`: The number of model parameters.
 
   - `link`: The link function.
 
@@ -142,6 +147,8 @@ A list with the following components:
   - `firth`: Whether the firth's penalized likelihood is used.
 
   - `flic`: Whether to apply intercept correction.
+
+  - `noint`: Whether the intercept is omitted from the model.
 
   - `fail`: Whether the model fails to converge.
 

@@ -30,6 +30,11 @@ following two steps until convergence:
     D\_{i,\psi}^\*), \\ \\ \Delta\_{i,\psi}^\* = \Delta_i I(U\_{i,\psi}
     \leq D\_{i,\psi}^\*). \\
 
+These formulas use the default `treat_modifier = 1`. For a sensitivity
+analysis, `treat_modifier` multiplies \\\psi\\ in the control arm’s
+counterfactual times and recensoring; the active arm uses the unmodified
+\\\psi\\, including with two-way switching.
+
 2.  Fit an AFT model to the adjusted data set consisting of
 
     - The observed survival times of the experimental group:
@@ -75,7 +80,7 @@ yields a borderline significant p-value of \\0.056\\.
 
 ``` r
 paste0("P-value", " (", fit1$pvalue_type, "): ", formatC(fit1$pvalue, format = "f", digits = 4))
-#> [1] "P-value (log-rank): 0.0556"
+#> [1] "P-value (ITT log-rank): 0.0556"
 ```
 
 Using the IPE method with a Weibull AFT model, we estimate \\\hat{\psi}

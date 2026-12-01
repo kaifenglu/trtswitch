@@ -114,10 +114,12 @@ common treatment effect, meaning that the time ratio, \\e^{-\psi}\\,
 remains constant regardless of when treatment switching occurs. However,
 since treatment switching often happens after disease progression, the
 treatment effect post-progression may be weaker than the effect observed
-immediately following randomization. To account for this in sensitivity
-analyses, the `treat_modifier` parameter in the `rpsftm` function can be
-set to a value between 0 and 1, effectively diluting \\\psi\\ by
-multiplying it by `treat_modifier`.
+immediately following randomization. For sensitivity analyses,
+`treat_modifier` multiplies \\\psi\\ for the control arm only; the
+active arm uses the unmodified \\\psi\\, including when switching occurs
+in both arms. For example, `treat_modifier = 0.5` halves the log
+treatment effect for control-arm patients. The same arm-specific
+modifier is used in the counterfactual times and recensoring.
 
 ## Estimation of \\\psi\\
 
@@ -258,7 +260,7 @@ produces a borderline significant p-value of \\0.056\\.
 
 ``` r
 paste0("P-value", " (", fit1$pvalue_type, "): ", formatC(fit1$pvalue, format = "f", digits = 4))
-#> [1] "P-value (log-rank): 0.0556"
+#> [1] "P-value (ITT log-rank): 0.0556"
 ```
 
 Using a root-finding algorithm, we estimate \\\hat{\psi} = -0.181\\,

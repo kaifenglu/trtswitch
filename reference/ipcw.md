@@ -177,8 +177,9 @@ ipcw(
 
 - boot:
 
-  Whether to use bootstrap to obtain the confidence interval for hazard
-  ratio. Defaults to `FALSE`.
+  Whether to bootstrap the confidence interval for the hazard ratio. If
+  `FALSE` (default), the interval uses the robust sandwich variance from
+  the fitted weighted outcome Cox model.
 
 - n_boot:
 
@@ -226,7 +227,11 @@ A list with the following components:
 
 - `switch_missing_summary`: A data frame summarizing missing denominator
   and numerator switching-model covariates before complete-case
-  filtering, by treatment arm and switching model.
+  filtering, by treatment arm and switching model. It also reports
+  records missing any displayed covariate and records included in the
+  model before interval splitting; `missing` contains the inclusion
+  count for the latter row. Both models use denominator-based
+  complete-case filtering.
 
 - `data_outcome`: The input data for the outcome Cox model including the
   inverse probability of censoring weights. The variables include `id`,

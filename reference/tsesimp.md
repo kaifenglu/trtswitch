@@ -141,8 +141,8 @@ tsesimp(
 - admin_recensor_only:
 
   Whether to apply recensoring to administrative censoring times only.
-  Defaults to `TRUE`. If `FALSE`, recensoring will be applied to the
-  actual censoring times for dropouts.
+  Defaults to `TRUE`. If `FALSE`, recensoring will also be applied to
+  the actual censoring times for dropouts.
 
 - swtrt_control_only:
 
@@ -167,8 +167,10 @@ tsesimp(
 
 - boot:
 
-  Whether to use bootstrap to obtain the confidence interval for hazard
-  ratio. Defaults to `TRUE`.
+  Whether to bootstrap confidence intervals for \\\psi\\ and the hazard
+  ratio. Defaults to `TRUE`. If `FALSE`, the interval for \\\psi\\ is
+  based on the AFT model, and the hazard ratio interval and p-value are
+  based on the fitted outcome Cox model.
 
 - n_boot:
 
@@ -212,7 +214,10 @@ A list with the following components:
   deaths, disease progressions, and switches by treatment arm.
 
 - `aft_missing_summary`: A data frame summarizing missing AFT-model
-  covariates before complete-case filtering, by treatment arm.
+  covariates before complete-case filtering, by treatment arm. It also
+  reports records missing any displayed covariate and records included
+  in the model; the `missing` column contains the inclusion count for
+  the latter row.
 
 - `data_aft`: A list of input data for the AFT model by treatment group.
   The variables include `id`, `stratum`, `"pps"`, `"event"`, `"swtrt"`,
@@ -355,7 +360,7 @@ fit1 <- tsesimp(
                 "pathway.f", "ps", "ttc", "tran"),
   aft_dist = "weibull", alpha = 0.05,
   recensor = TRUE, swtrt_control_only = FALSE, offset = 1,
-  boot = FALSE)
+  boot = TRUE, nthreads = 1)
 
 fit1
 #> Call:
@@ -365,7 +370,8 @@ fit1
 #>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f"), base2_cov = c("agerand", 
 #>         "sex.f", "tt_Lnum", "rmh_alea.c", "pathway.f", "ps", 
 #>         "ttc", "tran"), aft_dist = "weibull", recensor = TRUE, 
-#>     swtrt_control_only = FALSE, alpha = 0.05, offset = 1, boot = FALSE)
+#>     swtrt_control_only = FALSE, alpha = 0.05, offset = 1, boot = TRUE, 
+#>     nthreads = 1)
 #> 
 #>             n event_n event_pct pd_n pd_pct switch_n switch_pct event_out_n
 #> Control    93      63      67.7   85   91.4       68       73.1          58
@@ -375,10 +381,10 @@ fit1
 #> Treatment          63.0    MTA
 #> 
 #>                                              Estimate Lower 95% Upper 95%
-#> Causal parameter psi for control arm         -1.068   -1.534    -0.601   
-#> Causal survival time ratio for control arm   2.909    1.824     4.637    
-#> Causal parameter psi for treatment arm       -0.984   -1.516    -0.451   
-#> Causal survival time ratio for treatment arm 2.674    1.570     4.555    
-#> Hazard ratio (HR)                            0.913    0.636     1.310    
-#> P-value (Cox model)                          0.6200                      
+#> Causal parameter psi for control arm         -1.068   -1.609    -0.526   
+#> Causal survival time ratio for control arm   2.909    1.692     5.000    
+#> Causal parameter psi for treatment arm       -0.984   -1.560    -0.408   
+#> Causal survival time ratio for treatment arm 2.674    1.504     4.756    
+#> Hazard ratio (HR)                            0.913    0.554     1.503    
+#> P-value (bootstrap)                          0.7192                      
 ```

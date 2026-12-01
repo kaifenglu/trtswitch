@@ -99,8 +99,10 @@ recensor_sim_rpsftm(
 
 - treat_modifier:
 
-  Sensitivity parameter modifying the constant treatment effect
-  assumption.
+  Positive finite sensitivity parameter multiplying \\\psi\\ for the
+  control arm only. The active arm uses the unmodified \\\psi\\. It
+  scales control-arm counterfactual times and applicable recensoring
+  times.
 
 - recensor_type:
 

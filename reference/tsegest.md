@@ -183,8 +183,8 @@ tsegest(
 - admin_recensor_only:
 
   Whether to apply recensoring to administrative censoring times only.
-  Defaults to `TRUE`. If `FALSE`, recensoring will be applied to the
-  actual censoring times for dropouts.
+  Defaults to `TRUE`. If `FALSE`, recensoring will also be applied to
+  the actual censoring times for dropouts.
 
 - swtrt_control_only:
 
@@ -226,8 +226,10 @@ tsegest(
 
 - boot:
 
-  Whether to use bootstrap to obtain the confidence interval for hazard
-  ratio. Defaults to `TRUE`.
+  Whether to bootstrap confidence intervals for \\\psi\\ and the hazard
+  ratio. Defaults to `TRUE`. If `FALSE`, the limits for \\\psi\\ are
+  obtained by grid search or root finding, and the hazard ratio interval
+  and p-value are based on the fitted outcome Cox model.
 
 - n_boot:
 
@@ -259,12 +261,10 @@ A list with the following components:
 - `psi_CI_type`: The type of confidence interval for `psi`, i.e., "grid
   search", "root finding", or "bootstrap".
 
-- `logrank_pvalue`: The two-sided p-value of the log-rank test for the
-  ITT analysis.
+- `pvalue`: The two-sided p-value for the treatment effect.
 
-- `cox_pvalue`: The two-sided p-value for treatment effect based on the
-  Cox model applied to counterfactual unswitched survival times. If
-  `boot` is `TRUE`, this value represents the bootstrap p-value.
+- `pvalue_type`: The type of two-sided p-value for the treatment effect,
+  either "Cox model" or "bootstrap".
 
 - `hr`: The estimated hazard ratio from the Cox model.
 
@@ -310,7 +310,10 @@ A list with the following components:
 
 - `switch_missing_summary`: A data frame summarizing missing confounding
   covariates before complete-case filtering, by treatment arm among
-  records eligible for the switching model.
+  records eligible for the switching model. It also reports records
+  missing any displayed covariate and records included in the model
+  before interval splitting; `missing` contains the inclusion count for
+  the latter row.
 
 - `data_outcome`: The input data for the outcome Cox model of
   counterfactual unswitched survival times. The variables include `id`,
